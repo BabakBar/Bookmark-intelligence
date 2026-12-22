@@ -17,7 +17,9 @@ export function recordUsage(event) {
 
 export function usageReport(days, now = Date.now()) {
   const since = new Date(now - days * DAY_MS).toISOString()
-  const events = readLines(FILE).filter((entry) => entry.at >= since)
+  const events = readLines(FILE)
+    .filter((entry) => entry.at >= since)
+    .map((entry, position) => ({ ...entry, position }))
   const searches = events.filter((entry) => entry.event === 'search' && entry.query)
   const used = new Map()
   const uses = events.filter((item) => ['read', 'open'].includes(item.event))
@@ -26,8 +28,9 @@ export function usageReport(days, now = Date.now()) {
   }
   const missed = new Map()
   for (const entry of searches) {
-    const waited = (use) => Date.parse(use.at) - Date.parse(entry.at)
-    if (uses.some((use) => waited(use) >= 0 && waited(use) <= FOLLOW_UP_MS)) continue
+    const isFollowUp = (use) =>
+      use.position > entry.position && Date.parse(use.at) - Date.parse(entry.at) <= FOLLOW_UP_MS
+    if (uses.some(isFollowUp)) continue
     if (entry.total === 0 || entry.coverage < WEAK_COVERAGE) missed.set(entry.query, (missed.get(entry.query) ?? 0) + 1)
   }
   return {
