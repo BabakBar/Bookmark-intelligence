@@ -65,7 +65,7 @@ Execute plan phase by phase with verification.
 
 ```
 docs/
-├── features.md, architecture.md, etc.  # Project specs
+├── architecture.md, roadmap.md, run.md  # Current docs
 └── dev/
     ├── research/   # Technical investigations
     └── plans/      # Implementation plans
@@ -81,10 +81,7 @@ docs/
 
 ## Project Context
 
-**BookmarkAI** - AI-powered bookmark manager
-- Python 3.13 + FastAPI
-- PostgreSQL + Qdrant + Valkey
-- Self-hosted on Hetzner via Coolify
-- OpenAI + Claude for AI features
+Local tools over personal bookmarks: `recall/` (Claude Code plugin, MCP server and
+CLI) and `frontend/` (Memory Desk). There is no backend.
 
 See `docs/` for complete project specifications.

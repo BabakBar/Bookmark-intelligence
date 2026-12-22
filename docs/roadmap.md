@@ -15,10 +15,13 @@ hosted-product roadmap is preserved at
 - [x] Serve search through a CLI and an MCP server.
 - [x] Surface bookmarks that fit the current project.
 - [x] Accept agent suggestions only through a reviewed inbox.
+- [x] Search the text of saved pages, with a benchmark.
+- [x] Install as a Claude Code plugin, tested in CI.
+- [x] Record useful and missed searches automatically (`recall report`).
+- [x] Delete the experimental backend.
 - [ ] Sync and enrich the real collection.
-- [ ] Use it for two weeks; record useful recalls and missed searches.
-- [ ] Decide on embeddings from the missed searches.
-- [ ] Decide whether to delete the experimental backend.
+- [ ] Use it for two weeks, then read `recall report`.
+- [ ] Revisit embeddings only if the missed searches call for them.
 - [ ] Decide between private remote access and open-source release.
 
 **Done when:** normal work brought back saved material that was then used. If
@@ -90,8 +93,7 @@ understood privacy and cost boundary.
 - [ ] Decide from evidence whether multi-device synchronization is needed.
 - [ ] If needed, design canonical IDs, conflicts, ownership, backup, and
       migration from IndexedDB.
-- [ ] Repair or replace the experimental backend only through a new plan.
-- [ ] Do not deploy the existing backend scaffold.
+- [x] Remove the backend scaffold.
 
 **Done when:** architecture expansion answers a demonstrated need and passes
 data-ownership, integration-test, security, and rollback gates.

@@ -1,0 +1,24 @@
+{
+  "name": "recall",
+  "version": "0.2.0",
+  "description": "Search and read your own browser bookmarks from Claude Code. Local, no account.",
+  "author": {
+    "name": "BabakBar"
+  },
+  "repository": "https://github.com/BabakBar/Bookmark-intelligence",
+  "keywords": [
+    "bookmarks",
+    "search",
+    "mcp",
+    "local-first"
+  ],
+  "mcpServers": {
+    "bookmarks": {
+      "command": "node",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/dist/recall.js",
+        "mcp"
+      ]
+    }
+  }
+}

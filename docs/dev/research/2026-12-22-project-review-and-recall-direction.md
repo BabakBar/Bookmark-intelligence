@@ -4,6 +4,13 @@
 
 **Status:** Complete. The recommended first slice is implemented in `recall/`.
 
+> **Outcome update, same day:** The backend was deleted. `recall` now also saves
+> and searches page text, which raised top-five accuracy from 57% to 92% on a
+> 394-page benchmark. Page-level embeddings were measured and added nothing, so
+> they were left out. Usage and missed searches are recorded automatically, and it
+> installs as a Claude Code plugin. Where the text below differs, see
+> [`recall/README.md`](../../../recall/README.md).
+
 ## Verdict
 
 The engineering is sound. The product is in the wrong place.

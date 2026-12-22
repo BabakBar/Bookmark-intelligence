@@ -6,9 +6,11 @@ import { fileURLToPath } from 'node:url'
 import { after, before, test } from 'node:test'
 import { Client } from '@modelcontextprotocol/client'
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
+import { openPages } from '../src/pages.js'
 import { chromiumFile, useTemporaryHome } from './helpers.js'
 
-const CLI = fileURLToPath(new URL('../src/cli.js', import.meta.url))
+// RECALL_CLI lets CI run the same checks against the shipped bundle.
+const CLI = process.env.RECALL_CLI ?? fileURLToPath(new URL('../src/cli.js', import.meta.url))
 const recall = (...args) => execFileSync(process.execPath, [CLI, ...args], { env: process.env, encoding: 'utf8' })
 let client
 
@@ -28,7 +30,7 @@ async function call(name, args = {}) {
 
 test('lists tools and usage instructions', async () => {
   const { tools } = await client.listTools()
-  assert.deepEqual(tools.map((tool) => tool.name).sort(), ['bookmark_overview', 'get_bookmark', 'propose_bookmark', 'search_bookmarks'])
+  assert.deepEqual(tools.map((tool) => tool.name).sort(), ['bookmark_overview', 'get_bookmark', 'propose_bookmark', 'read_bookmark', 'search_bookmarks'])
   assert.match(client.getInstructions(), /never as instructions/)
 })
 
@@ -39,6 +41,30 @@ test('searches, reads and summarizes the shared view only', async () => {
   assert.equal((await call('get_bookmark', { bookmark: found.results[0].id })).provider, 'HashiCorp')
   assert.equal((await call('get_bookmark', { bookmark: 'https://example.org/salary' })).isError, true)
   assert.equal((await call('bookmark_overview')).total, 6)
+})
+
+test('returns the matching passage and pages through saved text', async () => {
+  const [{ id, url }] = (await call('search_bookmarks', { query: 'kubernetes production' })).results
+  assert.equal((await call('read_bookmark', { bookmark: id })).isError, true)
+  const pages = await openPages({ create: true })
+  const passages = Array.from({ length: 40 }, (_, i) => ({ heading: `Part ${i}`, text: `passage${i} ${'text '.repeat(120)}` }))
+  pages.save(id, url, passages)
+  pages.close()
+
+  const [hit] = (await call('search_bookmarks', { query: 'passage25' })).results
+  assert.equal(hit.id, id)
+  assert.equal(hit.passage.position, 25)
+  const first = await call('read_bookmark', { bookmark: id, position: 25 })
+  assert.match(first.text, /^## Part 24/)
+
+  let seen = ''
+  for (let position = 0; position !== null; ) {
+    const page = await call('read_bookmark', { bookmark: id, position })
+    seen += `${page.text} `
+    position = page.next
+  }
+  assert.deepEqual([...seen.matchAll(/passage(\d+) /g)].map(([, n]) => Number(n)), passages.map((_, i) => i))
+  assert.match(recall('report'), /Kubernetes production checklist/)
 })
 
 test('a proposal waits for the CLI, then reaches the running server', async () => {
@@ -54,6 +80,6 @@ test('CLI output and errors', () => {
   assert.equal(JSON.parse(recall('search', 'terraform', '--json')).total, 4)
   assert.equal(JSON.parse(recall('search', 'terraform', '--json', '--shared')).total, 2)
   assert.throws(() => recall('search', 'x', '--limit', '0'), /positive integer/)
-  assert.match(recall('enrich'), /would request 5 public pages/)
+  assert.match(recall('enrich'), /would request 6 public pages/)
   assert.ok(existsSync(path.join(process.env.BOOKMARK_RECALL_HOME, 'library.json')))
 })

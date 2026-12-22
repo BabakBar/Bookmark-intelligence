@@ -15,8 +15,9 @@ inside archived or dated plans are not implementation evidence.
 | Current implementation | [`dev/implementation/2026-07-26-memory-desk-daily-flight.md`](dev/implementation/2026-07-26-memory-desk-daily-flight.md) |
 | Earlier implementation snapshot | [`dev/implementation/2026-07-06-devcld-local-workspace.md`](dev/implementation/2026-07-06-devcld-local-workspace.md) |
 | Export evidence snapshot | [`dev/research/2026-07-06-bookmark-growth-navigation-retention.md`](dev/research/2026-07-06-bookmark-growth-navigation-retention.md) |
-| Future product vision | [`overview.md`](overview.md), [`features.md`](features.md), future sections of [`architecture.md`](architecture.md), [`reference.md`](reference.md) |
-| Experimental backend/AI | [`dev/DATABASE_SETUP.md`](dev/DATABASE_SETUP.md), dated plans under `dev/plans/`, and `specs/` |
+| Architecture | [`architecture.md`](architecture.md) |
+| Superseded vision | [`archive/overview.md`](archive/overview.md), [`archive/features.md`](archive/features.md), [`archive/reference.md`](archive/reference.md), [`archive/2025-10-27-architecture-v1.md`](archive/2025-10-27-architecture-v1.md) |
+| Removed backend and AI | [`archive/DATABASE_SETUP.md`](archive/DATABASE_SETUP.md), [`archive/specs/`](archive/specs/), dated plans under `dev/plans/` |
 | Archived | [`archive/`](archive/) |
 
 ## Current Product
@@ -32,9 +33,7 @@ HTML import
   -> context, saved views, session/activity-aware backup and restore
 ```
 
-FastAPI, PostgreSQL, Qdrant, Valkey, hosted synchronization, the extension,
-and bulk AI processing are target or experimental architecture. They are not
-current delivery status.
+The hosted backend and bulk AI processing were removed.
 
 ## Documentation Rules
 

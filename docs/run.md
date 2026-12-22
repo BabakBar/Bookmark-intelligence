@@ -1,8 +1,5 @@
 # Run and Verify Bookmark Intelligence
 
-The supported product is the local-first frontend. The backend and AI pipeline
-are experimental and are not required for normal use.
-
 For the CLI and MCP server, see [`../recall/README.md`](../recall/README.md).
 This page covers the Memory Desk.
 
@@ -92,27 +89,4 @@ For the responsive check, inspect Today at both a normal desktop width and a
 Daily Flight actions use two usable columns, Collection Pulse remains legible,
 and the page itself has no horizontal overflow.
 
-## Experimental Backend and AI
-
-The following surfaces are preserved for research but are not supported run
-paths:
-
-- `src/app/`
-- `alembic/`
-- `docker-compose.yml`
-- `src/bookmark_intelligence/ai/`
-- `scripts/process_ai.py`
-
-Do not treat `docker compose up`, `alembic upgrade head`, FastAPI health output,
-or the AI CLI as proof of a working system. Current blockers include missing
-migrations, a broken parser/API contract, undeclared AI dependencies, no
-authentication or ownership boundary, and no database/AI integration tests.
-
-Do not run a paid collection-wide AI job. The current roadmap requires a
-consented, measured sample of approximately 20 reviewed bookmarks first.
-
-See:
-
-- [`../PROGRESS.md`](../PROGRESS.md)
-- [`roadmap.md`](roadmap.md)
-- [`dev/plans/2026-07-26-local-first-stabilization-openclaw-readiness.md`](dev/plans/2026-07-26-local-first-stabilization-openclaw-readiness.md)
+See [`../PROGRESS.md`](../PROGRESS.md) and [`roadmap.md`](roadmap.md) for status.

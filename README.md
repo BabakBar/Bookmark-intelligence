@@ -7,14 +7,19 @@ stay, and rediscovering useful material when it matters.
 
 **Phase 1 - Recall Where Work Happens**
 
-Two local surfaces are supported. Neither needs the experimental backend or
-paid AI services.
+Two local surfaces, no server and no paid AI services.
 
-### `recall/`: CLI and MCP server
+### `recall/`: Claude Code plugin, MCP server and CLI
 
-Search your bookmarks from the terminal, or let Claude Code and other agents
-search them. It reads your browser's bookmarks live, adds short descriptions,
-and can show the bookmarks that fit the project you just opened.
+Search what your bookmarked pages say, from Claude Code, another agent or the
+terminal, and get answers that cite your own sources. It reads your browser's
+bookmarks live and lists the ones that fit the project you just opened.
+
+```text
+/plugin install recall --marketplace BabakBar/Bookmark-intelligence
+/recall:setup
+```
+
 Start with [`recall/README.md`](recall/README.md).
 
 ### `frontend/`: Memory Desk
@@ -29,7 +34,7 @@ Start with [`recall/README.md`](recall/README.md).
 - Apply bounded bulk decisions with one-step undo until reload or the next action
 - Add personal tags, save recurring views, and track app-mediated opens locally
 
-Current stack: React 19, Vite 7, Dexie/IndexedDB, TanStack Table, React Flow,
+Memory Desk stack: React 19, Vite 7, Dexie/IndexedDB, TanStack Table, React Flow,
 and Playwright.
 
 ## Privacy Boundary
@@ -38,16 +43,6 @@ Raw bookmark exports and workspace backups are private local data. Do not
 commit them or place them in chat, Obsidian, OpenClaw sessions, or coding
 worktrees. Connecting an agent to `recall` is an explicit exception: its search
 results reach the model provider, with notes and private hosts excluded.
-
-## Experimental Path
-
-FastAPI, PostgreSQL, Qdrant, Valkey, batch AI enrichment, a browser extension,
-and hosted synchronization are preserved as experimental/future work. They are
-not the current runtime and are not ready for deployment.
-
-OpenClaw may later orchestrate append-only capture and review proposals, but
-it is optional. Bookmark Intelligence remains the owner of canonical records
-and retention state.
 
 ## Start Here
 

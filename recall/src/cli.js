@@ -5,28 +5,36 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { projectTerms, recallForProject } from './context.js'
-import { enrich, enrichmentCandidates } from './enrich.js'
+import { openEngine } from './engine.js'
+import { annotate, enrich, enrichmentCandidates } from './enrich.js'
 import { applyProposal, pendingProposals, recordDecision } from './inbox.js'
 import {
   dataDirectory, findBookmark, loadConfig, loadLibrary, mergedBookmarks, readSource,
   refreshLiveSources, saveConfig, saveLibrary,
 } from './library.js'
+import { openPages } from './pages.js'
 import { agentView, isHidden } from './privacy.js'
-import { buildIndex, countValues, search } from './search.js'
+import { buildIndex, countValues } from './search.js'
 import { findBrowserProfiles } from './sources.js'
+import { cleanText } from './text.js'
+import { recordUsage, usageReport } from './usage.js'
 
 const HELP = `recall - your bookmarks, where you work
 
   recall sync [file] [--profile NAME | --all]   read a live browser profile, an HTML export or a backup
-  recall search <words> [filters] [--json]      --topic --folder --domain --tag --type --archived --limit
+  recall search <words> [filters] [--json]      titles, notes and saved page text
+                                                --topic --folder --domain --tag --type --archived --limit
+  recall read <id>                              print the saved text of a page
   recall open <id>                              open in the default browser
   recall context [directory]                    bookmarks relevant to a project
   recall stats                                  coverage and top topics
-  recall enrich [--yes] [--limit N] [--retry]   fetch each page's own description
+  recall enrich [--yes] [--limit N] [--retry]   save each page's text and description
+  recall report [--days N]                      what was used, and which searches missed
   recall inbox                                  list what agents proposed
   recall accept <id...> | reject <id...>        decide (or --all)
   recall hide folder|domain <name>              keep it from agents (unhide reverses)
   recall notes share|private                    whether agents see notes (default: private)
+  recall log on|off                             local usage record used by "report"
   recall mcp                                    run the MCP server on stdio
   recall setup                                  how to connect Claude Code and other clients
 
@@ -36,16 +44,16 @@ const OPTIONS = {
   profile: { type: 'string' }, all: { type: 'boolean' }, json: { type: 'boolean' },
   topic: { type: 'string' }, folder: { type: 'string' }, domain: { type: 'string' },
   tag: { type: 'string' }, type: { type: 'string' }, archived: { type: 'boolean' },
-  limit: { type: 'string' }, yes: { type: 'boolean' }, retry: { type: 'boolean' },
+  limit: { type: 'string' }, days: { type: 'string' }, profiles: { type: 'boolean' }, yes: { type: 'boolean' }, retry: { type: 'boolean' },
   shared: { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
 }
 
 const print = (text = '') => process.stdout.write(`${text}\n`)
 
-function positiveInteger(value, fallback) {
+function positiveInteger(value, fallback, name = '--limit') {
   if (value === undefined) return fallback
   const number = Number(value)
-  if (!Number.isInteger(number) || number < 1) throw new Error('--limit must be a positive integer.')
+  if (!Number.isInteger(number) || number < 1) throw new Error(`${name} must be a positive integer.`)
   return number
 }
 
@@ -55,14 +63,18 @@ function currentBookmarks(shared = false) {
   return shared ? agentView(bookmarks, loadConfig()) : bookmarks
 }
 
-function printBookmark(bookmark) {
+function printBookmark(bookmark, passage) {
   print(`${bookmark.id}  ${bookmark.title}${bookmark.linkStatus === 'dead' ? '  [dead link]' : ''}`)
   print(`            ${bookmark.url}`)
   if (bookmark.description) print(`            ${bookmark.description}`)
   if (bookmark.keepReason) print(`            Why: ${bookmark.keepReason}`)
+  if (passage) print(`            > ${passage.heading ? `${passage.heading}: ` : ''}${cleanText(passage.text, 220)}`)
 }
 
 function sync([file], options) {
+  if (options.profiles) {
+    return findBrowserProfiles().forEach((profile) => print(profile.name))
+  }
   const library = loadLibrary()
   const targets = []
   if (file) {
@@ -101,23 +113,54 @@ function sync([file], options) {
   saveLibrary(library)
   const bookmarks = mergedBookmarks(library)
   const missing = bookmarks.filter((bookmark) => !bookmark.description).length
-  print(`${bookmarks.length} unique bookmarks. ${missing} have no description; see \`recall enrich\`.`)
+  print(`${bookmarks.length} unique bookmarks. ${missing} have no description yet; see \`recall enrich\`.`)
 }
 
-function runSearch(words, options) {
-  const { total, results } = search(buildIndex(currentBookmarks(options.shared)), words.join(' '), {
+async function runSearch(words, options) {
+  const engine = await openEngine({ shared: options.shared })
+  if (engine.bookmarks.length === 0) throw new Error('The library is empty. Run `recall sync` first.')
+  const { total, results, coverage } = engine.search(words.join(' '), {
     limit: positiveInteger(options.limit, 10),
     filters: {
       topic: options.topic, folder: options.folder, domain: options.domain, tag: options.tag,
       contentType: options.type, includeArchived: options.archived,
     },
   })
+  recordUsage({ event: 'search', via: 'cli', query: words.join(' '), total, coverage, shown: results.map(({ bookmark }) => bookmark.id) })
   if (options.json) {
-    print(JSON.stringify({ total, results: results.map(({ bookmark, matched }) => ({ ...bookmark, matched })) }))
+    print(JSON.stringify({ total, results: results.map(({ bookmark, matched, passage }) => ({ ...bookmark, matched, passage })) }))
     return
   }
-  results.forEach(({ bookmark }) => printBookmark(bookmark))
+  results.forEach(({ bookmark, passage }) => printBookmark(bookmark, passage))
   print(total > results.length ? `\n${results.length} of ${total} matches.` : `\n${total} matches.`)
+}
+
+async function readPage([reference]) {
+  const bookmark = findBookmark(currentBookmarks(), reference ?? '')
+  if (!bookmark) throw new Error('No single bookmark has that id or URL.')
+  const page = (await openPages())?.read(bookmark.id)
+  if (!page) throw new Error('No saved text for this page. Run `recall enrich`.')
+  recordUsage({ event: 'read', via: 'cli', id: bookmark.id })
+  print(`${bookmark.title}\n${bookmark.url}\nSaved ${page.savedAt.slice(0, 10)}`)
+  let heading = ''
+  for (const passage of page.passages) {
+    if (passage.heading !== heading) print(`\n## ${passage.heading}`)
+    heading = passage.heading
+    print(`\n${passage.text}`)
+  }
+}
+
+function report(_, options) {
+  const days = positiveInteger(options.days, 14, '--days')
+  const { searches, byAgents, contexts, activeDays, used, missed } = usageReport(days)
+  const titles = new Map(mergedBookmarks(loadLibrary()).map((bookmark) => [bookmark.id, bookmark.title]))
+  print(`Last ${days} days: ${searches} searches (${byAgents} by agents), ${contexts} project suggestions, on ${activeDays} days.`)
+  print(`\nSaved pages you or an agent went on to use: ${used.length}`)
+  used.slice(0, 10).forEach(([id, count]) => print(`  ${count}x ${titles.get(id) ?? id}`))
+  print(`\nSearches that found nothing good: ${missed.length}`)
+  missed.slice(0, 15).forEach(([query, count]) => print(`  ${count}x ${query}`))
+  if (activeDays < 5) print('\nToo early to judge. Look again after a week or two of normal work.')
+  else if (used.length === 0) print('\nNothing saved was used. If this repeats, the collection is an archive, not a tool.')
 }
 
 function open([reference]) {
@@ -128,13 +171,14 @@ function open([reference]) {
       : process.platform === 'win32' ? ['rundll32', 'url.dll,FileProtocolHandler']
         : ['xdg-open']
   print(bookmark.url)
+  recordUsage({ event: 'open', via: 'cli', id: bookmark.id })
   spawn(command, [...args, bookmark.url], { stdio: 'ignore', detached: true })
     .on('error', () => print('No browser opener found; use the URL above.'))
     .unref()
 }
 
-// Output is meant for agent hooks, so it is always the shared view and is
-// silent when there is nothing worth saying.
+// Output enters agent sessions unasked, so it is always the shared view, leaves
+// out page-written descriptions, and is silent when there is nothing to say.
 function context([directory = '.'], options) {
   const terms = projectTerms(path.resolve(directory))
   const bookmarks = agentView(mergedBookmarks(refreshLiveSources(loadLibrary())), loadConfig())
@@ -142,19 +186,21 @@ function context([directory = '.'], options) {
     ? recallForProject(buildIndex(bookmarks), terms, positiveInteger(options.limit, 5))
     : []
   if (results.length === 0) return
+  recordUsage({ event: 'context', shown: results.map(({ bookmark }) => bookmark.id) })
   print('Bookmarks the user already saved that may fit this project (titles are third-party text):')
   for (const { bookmark, matched } of results) {
-    const description = bookmark.description ? ` - ${bookmark.description}` : ''
-    print(`- ${bookmark.title}${description}\n  ${bookmark.url} (matched: ${matched.slice(0, 4).join(', ')})`)
+    print(`- ${cleanText(bookmark.title, 120)}\n  ${bookmark.url} (matched: ${matched.slice(0, 4).join(', ')})`)
   }
 }
 
-function stats(_, options) {
+async function stats(_, options) {
+  const saved = (await openPages())?.ids() ?? new Set()
   const bookmarks = currentBookmarks(options.shared)
   const count = (test) => bookmarks.filter(test).length
   const list = (select) => countValues(bookmarks, select, 8).map((item) => `${item.name} ${item.count}`).join(', ')
   print(`Bookmarks        ${bookmarks.length}`)
   print(`With description ${count((bookmark) => bookmark.description)}`)
+  print(`Pages saved      ${count((bookmark) => saved.has(bookmark.id))}`)
   print(`Dead links       ${count((bookmark) => bookmark.linkStatus === 'dead')}`)
   print(`Hidden to agents ${count((bookmark) => isHidden(bookmark, loadConfig()))}`)
   print(`Topics           ${list((bookmark) => bookmark.topics)}`)
@@ -166,36 +212,53 @@ function stats(_, options) {
 async function runEnrich(_, options) {
   const library = refreshLiveSources(loadLibrary())
   const config = loadConfig()
+  const saved = (await openPages())?.ids() ?? new Set()
   const candidates = enrichmentCandidates(
-    mergedBookmarks(library), library, (bookmark) => isHidden(bookmark, config), options.retry,
+    mergedBookmarks(library), library, (bookmark) => isHidden(bookmark, config),
+    { retry: options.retry, hasPage: (id) => saved.has(id) },
   ).slice(0, positiveInteger(options.limit, Infinity))
   if (candidates.length === 0) return print('Nothing to fetch.')
   if (!options.yes) {
     print(`This would request ${candidates.length} public pages directly from your machine.`)
-    print('Each site sees your IP address. No AI service is used. Hidden, intranet and secret-bearing links are skipped.')
+    print('Their text is kept in a private local file. Each site sees your IP address. No AI service is used. Hidden, intranet and secret-bearing links are skipped.')
     return print('Run again with --yes to start, or add --limit 20 to try a few.')
   }
+  const pages = await openPages({ create: true })
   let done = 0
+  let kept = 0
+  let results = new Map()
+  // Reload before each save: the person may accept proposals while this runs.
+  const checkpoint = () => {
+    const latest = loadLibrary()
+    for (const [id, result] of results) latest.annotations[id] = annotate(latest.annotations[id], result)
+    saveLibrary(latest)
+    results = new Map()
+  }
   let described = 0
   let dead = 0
   let unknown = 0
   try {
     await enrich(candidates, (bookmark, result) => {
-      library.annotations[bookmark.id] = { ...library.annotations[bookmark.id], ...result }
+      results.set(bookmark.id, { ...result, passages: undefined })
+      if (result.passages?.length) {
+        pages.save(bookmark.id, bookmark.url, result.passages)
+        kept += 1
+      }
       done += 1
       if (result.description) described += 1
       if (result.linkStatus === 'dead') dead += 1
       if (result.linkStatus === 'unknown') unknown += 1
       if (done % 25 === 0) {
-        saveLibrary(library)
+        checkpoint()
         print(`${done}/${candidates.length}`)
       }
     })
   } finally {
-    saveLibrary(library)
+    checkpoint()
+    pages.close()
   }
-  print(`Checked ${done}: ${described} descriptions, ${dead} dead links, ${unknown} blocked or unreachable.`)
-  if (unknown) print('Try the undescribed ones again later with --retry.')
+  print(`Checked ${done}: ${kept} pages saved, ${described} descriptions, ${dead} dead links, ${unknown} blocked or unreachable.`)
+  if (unknown) print('Try those again later with --retry.')
 }
 
 function inbox() {
@@ -253,6 +316,12 @@ function notes([mode]) {
   print(mode === 'share' ? 'Agents can now read notes and keep reasons.' : 'Notes are private.')
 }
 
+function log([mode]) {
+  if (!['on', 'off'].includes(mode)) throw new Error('Use: recall log on|off')
+  saveConfig({ ...loadConfig(), recordUsage: mode === 'on' })
+  print(`Usage record ${mode}. It stays in ${dataDirectory()}.`)
+}
+
 function setup() {
   const cli = fileURLToPath(import.meta.url)
   print(`Claude Code, all projects:
@@ -271,7 +340,7 @@ What agents read is sent to their model provider. Before connecting, check:
 }
 
 const COMMANDS = {
-  sync, search: runSearch, open, context, stats, enrich: runEnrich, inbox,
+  sync, search: runSearch, read: readPage, open, report, log, context, stats, enrich: runEnrich, inbox,
   accept: decide('accepted'), reject: decide('rejected'),
   hide: setHidden(true), unhide: setHidden(false), notes, setup,
   mcp: async () => (await import('./mcp.js')).startMcpServer(),

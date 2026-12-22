@@ -1,102 +1,126 @@
 # recall
 
-Your bookmarks, where you work: a local CLI and MCP server. No account, no
-database, no AI cost.
+Search and read your own bookmarks from Claude Code, any MCP client, or the
+terminal. It searches what the saved pages *say*, not only their titles. It runs
+locally, with no account, no database server and no AI cost.
 
 ## Start
 
-Needs Node 22 or newer. Bun works too.
+### Claude Code plugin
+
+```text
+/plugin install recall --marketplace BabakBar/Bookmark-intelligence
+/recall:setup
+```
+
+Setup asks which browser profile to use and what to hide. Afterwards:
+
+- *"What did I save about Kubernetes autoscaling?"*
+- `/recall:brief should we split state per environment in Terraform?` answers
+  from your saved pages, with citations and the gaps.
+- `/recall:curate` proposes better descriptions for you to review.
+- New sessions list up to five bookmarks that fit the project you opened.
+
+Until this branch is merged, add the marketplace from a local clone instead:
+`/plugin marketplace add /path/to/Bookmark-intelligence`.
+
+### Terminal or another MCP client
+
+Needs Node 22.13 or newer. The bundle is committed, so nothing is installed.
 
 ```bash
-cd recall && bun install        # or: npm install
-alias recall="node $PWD/src/cli.js"
+alias recall="node /path/to/Bookmark-intelligence/recall/dist/recall.js"
 
 recall sync                     # finds Chrome, Chromium, Brave, Edge, Vivaldi, Arc
-recall search terraform state
+recall enrich --yes --limit 20  # saves the text of 20 pages; drop the limit for all
+recall search attacker makes the server fetch an internal url
+recall setup                    # configuration for other MCP clients
 ```
 
-With several browser profiles, `sync` lists them and asks you to choose, so a
-work profile is never read by accident. Firefox and Safari: export to HTML and
-run `recall sync bookmarks.html`. To bring in notes, tags and reviews from the
-Memory Desk, sync its exported backup the same way.
+With several browser profiles, `sync` asks you to choose, so a work profile is
+never read by accident. Firefox and Safari: export to HTML and run
+`recall sync bookmarks.html`. The Memory Desk backup works the same way and
+brings your notes, tags and reviews. After the first sync, changes in the
+browser are picked up automatically.
 
-After the first sync, browser changes are picked up automatically.
+## How well it finds things
 
-## Add short descriptions
+`bench/` holds 51 questions and 394 public pages, 325 of them near neighbours
+from the same documentation sites. The questions were written before any result
+was measured.
+
+| Searching | Right page first | In the top five |
+| --- | --- | --- |
+| Titles only | 29% | 37% |
+| Titles and descriptions | 49% | 57% |
+| **With saved page text** | **84%** | **92%** |
+| With a third of the pages unavailable | 67% | 76% |
+
+A page-level multilingual embedding model was tried as well. Adding it did not
+improve on page text, so there is no model to download. The ranking weights were
+chosen on these same questions, so expect somewhat lower results on your own.
 
 ```bash
-recall enrich                   # says what it would do, fetches nothing
-recall enrich --yes --limit 20
-recall enrich --yes
+node bench/fetch.js /tmp/bench && node bench/run.js /tmp/bench
 ```
 
-This requests each page from your machine and keeps the summary the page gives
-about itself. Those sites see your IP address. Hidden and intranet links, and
-links that carry a secret, are skipped. Only a 404 or 410 counts as a dead link.
-
-Behind a corporate proxy, set `NODE_USE_ENV_PROXY=1`.
-
-## Connect an agent
-
-Look at what would be shared first. What an agent reads goes to its model
-provider.
+## Is it worth keeping?
 
 ```bash
-recall stats --shared
-recall hide folder "Private"
-recall hide domain mycompany.com
-recall setup                    # prints the commands for Claude Code and others
+recall report
 ```
 
-| Tool | Purpose |
-| --- | --- |
-| `search_bookmarks` | Ranked search with topic, folder, domain, tag and type filters |
-| `get_bookmark` | One record and similar ones |
-| `bookmark_overview` | Counts, to learn valid filters |
-| `propose_bookmark` | Queue a new link or a better description for you to review |
-
-Try: *"Check my bookmarks for Kubernetes cost tooling before searching the web."*
-Or let an agent write descriptions: *"Find 10 bookmarks without a description,
-read each page, and propose one sentence for each."* Then review them:
-
-```bash
-recall inbox
-recall accept 1a2b3c4d          # or --all
-recall reject 5e6f7a8b
-```
-
-## Bookmarks that find you
-
-```bash
-recall context ~/code/my-infra
-```
-
-This reads file names and manifests (Terraform, Docker, Helm, `package.json`,
-`pyproject.toml`) and prints the few bookmarks that fit, or nothing.
-`recall setup` prints a hook that runs it whenever Claude Code starts.
+This shows which saved pages were used and which searches found nothing good. It
+comes from a local record that never leaves your machine; `recall log off` stops
+it.
 
 ## What agents can see
+
+What an agent reads goes to its model provider. Check with
+`recall stats --shared` first.
 
 | Data | Shared |
 | --- | --- |
 | Title, URL, description, folder, topics, tags | Yes |
+| Saved page text | Yes, in search results and when a page is read |
 | Notes and keep reasons | Only after `recall notes share` |
-| Hidden folders and domains | No |
+| Folders and domains hidden with `recall hide` | No |
 | `localhost`, private IPs, `.internal`, `.corp` and similar | No |
 | Secret-looking URL parameters | Redacted |
 | Secrets inside a URL path | **Not detected.** Hide the domain or folder |
 
-These rules cover the MCP server, `recall context` and `--shared`. They are not
-a sandbox: an agent that may run shell commands can run plain `recall search`.
+- Agents cannot change your library. `propose_bookmark` adds to an inbox that you
+  review with `recall inbox`, `accept` and `reject`.
+- These rules are not a sandbox. An agent that may run shell commands can run
+  plain `recall search`, which shows everything.
+- Page text is written by third parties and could try to instruct an agent. The
+  server labels it as data, as with any fetched page.
+
+## MCP tools
+
+| Tool | Purpose |
+| --- | --- |
+| `search_bookmarks` | Ranked search with the best passage and filters |
+| `read_bookmark` | Saved text of a page, starting at a passage |
+| `get_bookmark` | One record and similar ones |
+| `bookmark_overview` | Counts, to learn valid filters |
+| `propose_bookmark` | Queue a new link or better description for review |
 
 ## Data
 
-Files are in `~/.local/share/bookmark-recall`, readable only by you. Set
-`BOOKMARK_RECALL_HOME` to move them, but keep them out of Git. Delete the
-directory to remove everything. The browser's own bookmarks are never changed.
+Everything is in `~/.local/share/bookmark-recall`, readable only by you. Set
+`BOOKMARK_RECALL_HOME` to move it, but keep it out of Git. Delete the directory to
+remove everything. The browser's own bookmarks are never changed.
 
-## Test
+`enrich` requests pages from your machine without your browser's sign-ins, so
+pages behind a login are not saved. Hidden and intranet links, and links that
+carry a secret, are skipped. Only a 404 or 410 counts as a dead link. Behind a
+corporate proxy, set `NODE_USE_ENV_PROXY=1`.
+
+## Develop
 
 ```bash
+bun install
 npm test
+bun run build    # commit dist/ with the source; CI checks that they match
 ```

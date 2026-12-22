@@ -21,8 +21,12 @@ concludes that bookmarks must answer where work happens. `recall/` is a local
 CLI and MCP server that does this. The Memory Desk remains the curation surface.
 
 Next evidence, over two weeks of normal work: did `recall` bring back something
-saved and then used, and which searches missed? It has not yet run against the
-real collection.
+saved and then used, and which searches missed? `recall report` records this. It
+has not yet run against the real collection.
+
+`recall` 0.2 searches the saved text of bookmarked pages. On 51 questions over 394
+public pages, the right page is in the top five 92% of the time, against 37% for
+titles alone. It installs as a Claude Code plugin.
 
 ## Memory Desk Direction
 
@@ -105,7 +109,7 @@ bun run test:unit   11 passed
 bun run lint        passed
 bun run build       passed
 bun run test:e2e    9 passed
-recall: npm test    22 passed, including a real MCP client over stdio
+recall: npm test    32 passed, including a real MCP client over stdio
 ```
 
 Browser acceptance covers:
@@ -123,9 +127,8 @@ Desktop and 390 px mobile screenshots were visually inspected after importing
 the synthetic fixture. The Memory Desk, Daily Flight, actions, and Collection
 Pulse remained readable and operable at both sizes.
 
-The preserved Python parser/extractor suite passes 18 tests. The legacy Python
-backend still has 16 Ruff findings and a mypy duplicate-module configuration
-failure; neither affects the supported browser-local runtime.
+The Python parser and extractor suite passes 18 tests. CI runs every suite and
+checks that the committed bundle matches its source.
 
 ## Active Validation
 
@@ -165,13 +168,12 @@ OpenClaw is optional future orchestration:
 - Private exports and backups do not enter OpenClaw.
 - No OpenClaw dependency blocks local product work.
 
-## Experimental Quarantine
+## Removed Backend
 
-`src/app/`, PostgreSQL, Qdrant, Valkey, Alembic, batch AI, the extension, and
-Coolify deployment are preserved research paths, not the current runtime.
-They are not production-ready and should not receive private data or provider
-credentials without a new plan covering ownership, migrations, integration
-tests, authentication, backups, rollback, privacy, and measured need.
+FastAPI, PostgreSQL, Qdrant, Valkey, Alembic and the OpenAI pipeline were deleted
+on 2026-12-22. They remain in Git at commit `9a4726f`; their specs are in
+`docs/archive/`. The offline Python parser and report script stay, and
+`scripts/process_bookmarks.py` starts again on a clean install.
 
 ## Current References
 
