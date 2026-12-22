@@ -1,17 +1,30 @@
 # Bookmark Intelligence Status
 
-**Updated:** 2026-07-26
+**Updated:** 2026-12-22
 
-**Phase:** Phase 0C - Daily Memory Workflow Validation
+**Phase:** Phase 1 - Recall Where Work Happens
 
-**Deployment:** None; browser-local application
+**Deployment:** None; local application, CLI and MCP server
 
-**Canonical store:** IndexedDB through Dexie
+**Canonical store:** IndexedDB for reviews and notes; `recall` keeps its own
+rebuildable library
 
 This is the canonical current status. Dated research and plans preserve
 evidence, but verified application behavior overrides older delivery claims.
 
-## Product Direction
+## Current Direction
+
+The daily review habit did not form, so the Phase 0C validation gate stayed
+open for five months. The review in
+[`docs/dev/research/2026-12-22-project-review-and-recall-direction.md`](docs/dev/research/2026-12-22-project-review-and-recall-direction.md)
+concludes that bookmarks must answer where work happens. `recall/` is a local
+CLI and MCP server that does this. The Memory Desk remains the curation surface.
+
+Next evidence, over two weeks of normal work: did `recall` bring back something
+saved and then used, and which searches missed? It has not yet run against the
+real collection.
+
+## Memory Desk Direction
 
 Bookmark Intelligence is a private **Memory Desk**, not just a bookmark
 catalog. It turns a large, aging collection into a small daily practice:
@@ -77,8 +90,10 @@ only an honest local open event.
   bookmark/import/session/event references before writing anything.
 - Restore remaps import IDs and preserves existing local manual decisions when
   a backup overlaps a retained record.
-- Local signal version 2 fixes the prior taxonomy defect that classified
-  almost every HTTPS URL as networking.
+- Local signal version 3 matches whole hosts and words, so `dropbox.com` is no
+  longer read as `x.com`.
+- Azure portal and AWS console routes in URL fragments stay separate records.
+- Restoring over a fresh import brings back saved notes, tags and reviews.
 - The heavy graph view is loaded only when Mind Map is opened.
 
 ## Verified Evidence
@@ -86,10 +101,11 @@ only an honest local open event.
 Current frontend gates:
 
 ```text
-bun run test:unit   7 passed
+bun run test:unit   11 passed
 bun run lint        passed
-bun run build       passed; initial bundle 401.82 kB, map split separately
-bun run test:e2e    7 passed
+bun run build       passed
+bun run test:e2e    9 passed
+recall: npm test    22 passed, including a real MCP client over stdio
 ```
 
 Browser acceptance covers:
@@ -132,7 +148,11 @@ collection-wide processing remain separate decisions.
 
 Raw exports, JSON backups, notes, and activity history are private local data.
 Do not commit them or place them in Telegram, Obsidian, OpenClaw sessions,
-coding worktrees, or provider prompts. The committed E2E fixture is synthetic.
+coding worktrees, or provider prompts. The committed fixtures are synthetic.
+
+The one exception is opt-in: connecting an agent to `recall` sends that agent's
+search results to its model provider. Notes, hidden folders and intranet hosts
+are excluded by default. See [`recall/README.md`](recall/README.md).
 
 ## OpenClaw Boundary
 

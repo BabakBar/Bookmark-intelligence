@@ -3,6 +3,9 @@
 The supported product is the local-first frontend. The backend and AI pipeline
 are experimental and are not required for normal use.
 
+For the CLI and MCP server, see [`../recall/README.md`](../recall/README.md).
+This page covers the Memory Desk.
+
 ## Requirements
 
 - Bun
@@ -59,6 +62,12 @@ bun run lint
 bun run build
 bun run test:unit
 bun run test:e2e
+```
+
+From `recall/`:
+
+```bash
+npm test
 ```
 
 `bun run test:e2e` starts and stops its own Vite server. It uses

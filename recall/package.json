@@ -1,0 +1,23 @@
+{
+  "name": "bookmark-recall",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Local CLI and MCP server over your own browser bookmarks",
+  "bin": {
+    "recall": "./src/cli.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "^2.6.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "^2.6.0"
+  }
+}

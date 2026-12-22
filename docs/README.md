@@ -7,9 +7,10 @@ inside archived or dated plans are not implementation evidence.
 
 | Classification | Documents |
 | --- | --- |
-| Current truth | [`../README.md`](../README.md), [`../PROGRESS.md`](../PROGRESS.md), [`run.md`](run.md) |
+| Current truth | [`../README.md`](../README.md), [`../PROGRESS.md`](../PROGRESS.md), [`run.md`](run.md), [`../recall/README.md`](../recall/README.md) |
 | Current roadmap | [`roadmap.md`](roadmap.md) |
-| Current review | [`dev/research/2026-07-26-repository-goal-openclaw-integration-review.md`](dev/research/2026-07-26-repository-goal-openclaw-integration-review.md) |
+| Current review | [`dev/research/2026-12-22-project-review-and-recall-direction.md`](dev/research/2026-12-22-project-review-and-recall-direction.md) |
+| Earlier review | [`dev/research/2026-07-26-repository-goal-openclaw-integration-review.md`](dev/research/2026-07-26-repository-goal-openclaw-integration-review.md) |
 | Active plan | [`dev/plans/2026-07-26-local-first-stabilization-openclaw-readiness.md`](dev/plans/2026-07-26-local-first-stabilization-openclaw-readiness.md) |
 | Current implementation | [`dev/implementation/2026-07-26-memory-desk-daily-flight.md`](dev/implementation/2026-07-26-memory-desk-daily-flight.md) |
 | Earlier implementation snapshot | [`dev/implementation/2026-07-06-devcld-local-workspace.md`](dev/implementation/2026-07-06-devcld-local-workspace.md) |
@@ -20,7 +21,8 @@ inside archived or dated plans are not implementation evidence.
 
 ## Current Product
 
-The implemented product is the Phase 0C local-first Memory Desk:
+`recall/` is the CLI and MCP server. The local-first Memory Desk is the
+curation surface:
 
 ```text
 HTML import

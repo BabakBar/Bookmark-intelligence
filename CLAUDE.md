@@ -5,9 +5,16 @@ context-aware resurfacing.
 
 Read `PROGRESS.md` before acting. It is the canonical current status.
 
-## Current Phase: Phase 0C - Daily Memory Workflow Validation
+## Current Phase: Phase 1 - Recall Where Work Happens
 
-The supported product is the browser-local Memory Desk under `frontend/`:
+`recall/` is a local CLI and MCP server over the same bookmarks:
+
+- it imports canonical URL and signal rules from `frontend/src/`, so changes to
+  `bookmarkUrl.js` or `bookmarkSignals.js` need both test suites;
+- agents read a filtered view (`privacy.js`) and may only append proposals;
+- its data directory stays outside the repository.
+
+The curation surface is the browser-local Memory Desk under `frontend/`:
 
 - browser HTML import;
 - canonical retained records in IndexedDB;
@@ -20,7 +27,8 @@ browser extension are experimental or future work. Do not deploy or run
 cost-bearing jobs without a new reviewed plan.
 
 Raw bookmark exports and workspace backups are private local data. Never put
-them in Git, chat, Obsidian, OpenClaw sessions, or coding worktrees.
+them in Git, chat, Obsidian, OpenClaw sessions, or coding worktrees. The only
+exception is `recall` search results, for agents the user connected themselves.
 
 ## Development Workflow
 
@@ -77,6 +85,7 @@ cd frontend && bun run lint
 cd frontend && bun run build
 cd frontend && bun run test:unit
 cd frontend && bun run test:e2e
+cd recall && npm test
 ```
 
 ## Key Patterns
