@@ -268,3 +268,51 @@ test('saved view names are unique regardless of letter case', async ({ page }) =
   const backup = JSON.parse(await fs.readFile(backupPath, 'utf8'))
   expect(backup.savedViews).toHaveLength(1)
 })
+
+test('restoring over a fresh import brings saved context back', async ({ page }) => {
+  await importFixture(page)
+
+  await page.getByLabel('Restore backup').setInputFiles({
+    name: 'backup.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(
+      JSON.stringify({
+        schema: 'bookmark-intelligence-workspace',
+        version: 3,
+        exportedAt: '2026-07-26T00:00:00.000Z',
+        bookmarks: [
+          {
+            canonicalUrl: 'https://github.com/openclaw/openclaw',
+            url: 'https://github.com/openclaw/openclaw',
+            title: 'OpenClaw Repository',
+            reviewState: 'learning',
+            userNote: 'Saved before moving browsers',
+            keepReason: 'gateway design',
+            userTags: ['agents'],
+          },
+        ],
+        imports: [],
+      }),
+    ),
+  })
+  await expect(page.getByText(/Restored 1 retained records/)).toBeVisible()
+
+  await page.getByRole('button', { name: 'Library', exact: true }).click()
+  await page.getByPlaceholder(/title/i).fill('design openclaw')
+  await expect(page.getByTestId('stat-filtered')).toHaveText('1')
+  await page.getByRole('button', { name: 'OpenClaw Repository' }).click()
+  await expect(page.getByLabel('Notes')).toHaveValue('Saved before moving browsers')
+  await expect(page.locator('.detail-panel').getByLabel('Review state')).toHaveValue('learning')
+})
+
+test('an unusable bookmark date does not abort the import', async ({ page }) => {
+  await page.goto('/')
+  await page.getByLabel('Import bookmark HTML').setInputFiles({
+    name: 'dates.html',
+    mimeType: 'text/html',
+    buffer: Buffer.from(
+      '<DL><p><DT><A HREF="https://example.com/a" ADD_DATE="1753401603000000">A</A></DL>',
+    ),
+  })
+  await expect(page.getByText(/Imported 1 unique bookmarks/)).toBeVisible()
+})

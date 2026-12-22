@@ -18,11 +18,29 @@ export function isSupportedBookmarkUrl(rawUrl) {
   }
 }
 
+// Single-page consoles keep the actual destination in the fragment, so dropping
+// it would merge every bookmarked blade or resource list into one record.
+const FRAGMENT_ROUTED_HOSTS = [
+  'portal.azure.com',
+  'console.aws.amazon.com',
+  'entra.microsoft.com',
+  'intune.microsoft.com',
+]
+
+function isRouteFragment(url) {
+  const fragment = url.hash.slice(1)
+  if (!fragment || fragment.startsWith(':~:')) return false
+  if (/^[/!]/.test(fragment)) return true
+  return FRAGMENT_ROUTED_HOSTS.some(
+    (host) => url.hostname === host || url.hostname.endsWith(`.${host}`),
+  )
+}
+
 export function canonicalizeUrl(rawUrl) {
   if (!isSupportedBookmarkUrl(rawUrl)) return null
 
   const url = new URL(rawUrl)
-  url.hash = ''
+  if (!isRouteFragment(url)) url.hash = ''
   url.hostname = url.hostname.toLowerCase().replace(/^www\./, '')
 
   for (const key of [...url.searchParams.keys()]) {

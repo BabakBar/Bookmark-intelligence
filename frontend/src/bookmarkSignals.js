@@ -11,7 +11,7 @@ const PROVIDER_RULES = [
   ['OpenAI', ['openai.com', 'platform.openai.com']],
 ]
 
-export const BOOKMARK_SIGNAL_VERSION = 2
+export const BOOKMARK_SIGNAL_VERSION = 3
 
 const TOPIC_RULES = [
   ['ai-agents', ['agent', 'agents', 'claude', 'openai', 'llm', 'mcp', 'rag']],
@@ -25,7 +25,7 @@ const TOPIC_RULES = [
   ['observability', ['observability', 'monitoring', 'metrics', 'logging', 'prometheus']],
   ['linux', ['linux', 'shell', 'bash', 'terminal', 'systemd']],
   ['python', ['python', 'pydantic', 'fastapi', 'pytest']],
-  ['go', ['golang', 'go.dev', ' gopher', 'go ']],
+  ['go', ['golang', 'go.dev', 'gopher', 'gophers', 'learn go', 'effective go', 'go by example', 'in go', 'with go']],
   ['frontend-design', ['frontend', 'design', 'icons', 'figma', 'react', 'css']],
   ['self-hosting', ['self-host', 'homelab', 'nas', 'raspberry', 'adguard']],
   ['devops', ['devops', 'ci/cd', 'cicd', 'github actions', 'pipeline']],
@@ -34,9 +34,9 @@ const TOPIC_RULES = [
 ]
 
 const CONTENT_TYPE_RULES = [
-  ['repository', ['github.com']],
+  ['repository', ['github.com', 'gitlab.com', 'codeberg.org']],
   ['video', ['youtube.com', 'youtu.be', 'vimeo.com']],
-  ['discussion', ['reddit.com', 'x.com', 'news.ycombinator.com']],
+  ['discussion', ['reddit.com', 'x.com', 'twitter.com', 'news.ycombinator.com']],
   ['course', ['udemy.com', 'coursera.org', 'skillbuilder.aws', 'cloudskillsboost.google']],
   ['documentation', ['docs.', 'learn.microsoft.com', 'developer.hashicorp.com', 'kubernetes.io']],
   ['tool', ['app.', 'console.', 'dashboard.', 'portal.']],
@@ -66,12 +66,20 @@ function matchesAny(text, values) {
   return values.some((value) => matchesSignal(text, value))
 }
 
+// Rules ending in a dot ("docs.") match a leading or inner host label; all
+// others match the host itself or one of its subdomains, never a substring.
+function matchesDomain(domain, rule) {
+  if (rule.endsWith('.')) return `.${domain}`.includes(`.${rule}`)
+  return domain === rule || domain.endsWith(`.${rule}`)
+}
+
 function providerFor(bookmark) {
   const domain = bookmark.domain || ''
   const text = normalizedText(bookmark)
-  const provider = PROVIDER_RULES.find(([name, domains]) => {
-    return domains.some((rule) => domain === rule || domain.endsWith(`.${rule}`)) || text.includes(name.toLowerCase())
-  })
+  // The host is stronger evidence than a mention of another provider's name.
+  const provider =
+    PROVIDER_RULES.find(([, domains]) => domains.some((rule) => matchesDomain(domain, rule))) ||
+    PROVIDER_RULES.find(([name]) => matchesSignal(text, name.toLowerCase()))
 
   if (provider) return provider[0]
   if (domain.includes('.')) return domain.split('.').slice(-2, -1)[0]
@@ -82,7 +90,7 @@ function contentTypeFor(bookmark) {
   const domain = bookmark.domain || ''
   const text = normalizedText(bookmark)
   const explicit = CONTENT_TYPE_RULES.find(([, rules]) => {
-    return rules.some((rule) => domain.includes(rule) || text.includes(rule))
+    return rules.some((rule) => matchesDomain(domain, rule))
   })
 
   if (explicit) return explicit[0]

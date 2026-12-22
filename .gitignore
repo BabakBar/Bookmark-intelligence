@@ -19,6 +19,8 @@ bookmarks_flat.json
 
 # Frontend generated output
 frontend/node_modules/
+frontend/.vite/
+recall/node_modules/
 frontend/test-results/
 frontend/playwright-report/
 
@@ -28,6 +30,9 @@ frontend/playwright-report/
 *.swp
 *.swo
 *~
+
+# Logs
+*.log
 
 # OS
 .DS_Store

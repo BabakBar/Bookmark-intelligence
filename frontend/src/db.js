@@ -50,7 +50,8 @@ const MAX_BACKUP_SAVED_VIEWS = 1_000
 const MAX_BACKUP_DAILY_SESSIONS = 5_000
 const MAX_BACKUP_ACTIVITY_EVENTS = 100_000
 const MAX_BULK_REVIEW_BOOKMARKS = 1_000
-const MANUAL_FIELDS = ['status', 'reviewState', 'userNote', 'keepReason', 'userTags']
+const REVIEW_FIELDS = ['status', 'reviewState', 'reviewedAt', 'snoozedUntil']
+const CONTEXT_FIELDS = ['userNote', 'keepReason', 'userTags']
 const LEGACY_EPOCH = '1970-01-01T00:00:00.000Z'
 const DAILY_ACTIONS = {
   keep: { reviewState: 'keep', status: 'active', eventType: 'reviewed' },
@@ -569,7 +570,21 @@ function mergedBookmark(existing, incoming) {
         : incoming.createdAt,
   }
 
-  for (const field of MANUAL_FIELDS) merged[field] = existing[field]
+  // Local decisions win, but a record that was only imported has none. Restoring
+  // a backup over a fresh browser import must bring the saved context back.
+  const isUnreviewed = existing.reviewState === 'unreviewed' && existing.status === 'active'
+  for (const field of REVIEW_FIELDS) {
+    merged[field] = (isUnreviewed ? incoming[field] : existing[field]) ?? null
+  }
+  for (const field of CONTEXT_FIELDS) {
+    merged[field] = existing[field]?.length ? existing[field] : incoming[field]
+  }
+
+  merged.openCount = Math.max(existing.openCount || 0, incoming.openCount || 0)
+  merged.lastOpenedAt =
+    timestampNumber(existing.lastOpenedAt) >= timestampNumber(incoming.lastOpenedAt)
+      ? (existing.lastOpenedAt ?? null)
+      : incoming.lastOpenedAt
   return merged
 }
 
