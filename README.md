@@ -5,10 +5,19 @@ stay, and rediscovering useful material when it matters.
 
 ## Current Phase
 
-**Phase 0C - Daily Memory Workflow Validation**
+**Phase 1 - Recall Where Work Happens**
 
-The supported product is the browser-local Memory Desk in `frontend/`.
-It does not require the experimental backend or paid AI services.
+Two local surfaces are supported. Neither needs the experimental backend or
+paid AI services.
+
+### `recall/`: CLI and MCP server
+
+Search your bookmarks from the terminal, or let Claude Code and other agents
+search them. It reads your browser's bookmarks live, adds short descriptions,
+and can show the bookmarks that fit the project you just opened.
+Start with [`recall/README.md`](recall/README.md).
+
+### `frontend/`: Memory Desk
 
 - Import browser bookmark HTML directly in the browser
 - Retain canonical bookmark records in IndexedDB
@@ -27,7 +36,8 @@ and Playwright.
 
 Raw bookmark exports and workspace backups are private local data. Do not
 commit them or place them in chat, Obsidian, OpenClaw sessions, or coding
-worktrees.
+worktrees. Connecting an agent to `recall` is an explicit exception: its search
+results reach the model provider, with notes and private hosts excluded.
 
 ## Experimental Path
 
@@ -44,7 +54,9 @@ and retention state.
 - Current status: [`PROGRESS.md`](PROGRESS.md)
 - Run and verification: [`docs/run.md`](docs/run.md)
 - Current roadmap: [`docs/roadmap.md`](docs/roadmap.md)
-- Review evidence:
+- Project review and direction:
+  [`docs/dev/research/2026-12-22-project-review-and-recall-direction.md`](docs/dev/research/2026-12-22-project-review-and-recall-direction.md)
+- Earlier review:
   [`docs/dev/research/2026-07-26-repository-goal-openclaw-integration-review.md`](docs/dev/research/2026-07-26-repository-goal-openclaw-integration-review.md)
 - Active implementation plan:
   [`docs/dev/plans/2026-07-26-local-first-stabilization-openclaw-readiness.md`](docs/dev/plans/2026-07-26-local-first-stabilization-openclaw-readiness.md)

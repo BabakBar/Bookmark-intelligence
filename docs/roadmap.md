@@ -1,12 +1,32 @@
 # Current Roadmap
 
-**Updated:** 2026-07-26
+**Updated:** 2026-12-22
 
-**Current phase:** Phase 0C - Daily Memory Workflow Validation
+**Current phase:** Phase 1 - Recall Where Work Happens
 
 This roadmap uses evidence gates rather than week-number promises. The original
 hosted-product roadmap is preserved at
 `archive/2025-10-27-roadmap-v1.md`.
+
+## Active Gate: Recall Where Work Happens
+
+- [x] Read live browser bookmarks without an export.
+- [x] Add descriptions from the pages themselves.
+- [x] Serve search through a CLI and an MCP server.
+- [x] Surface bookmarks that fit the current project.
+- [x] Accept agent suggestions only through a reviewed inbox.
+- [ ] Sync and enrich the real collection.
+- [ ] Use it for two weeks; record useful recalls and missed searches.
+- [ ] Decide on embeddings from the missed searches.
+- [ ] Decide whether to delete the experimental backend.
+- [ ] Decide between private remote access and open-source release.
+
+**Done when:** normal work brought back saved material that was then used. If
+it did not, archive the project. Reasoning:
+[`dev/research/2026-12-22-project-review-and-recall-direction.md`](dev/research/2026-12-22-project-review-and-recall-direction.md).
+
+The gates below belong to the Memory Desk. Gate 3 no longer blocks other work,
+and the `recall` inbox covers the app-owned inbox in Gate 4.
 
 ## Gate 1: Data Integrity
 
@@ -47,8 +67,8 @@ bookmark retrieval and review workflow.
 
 ## Gate 4: Candidate Inbox and Connections
 
-- [ ] Design an app-owned append-only candidate inbox.
-- [ ] Add local review before any external orchestration.
+- [x] Design an app-owned append-only candidate inbox (`recall inbox`).
+- [x] Add local review before any external orchestration.
 - [ ] Derive relationship evidence from shared retained fields.
 - [ ] Do not claim semantic similarity without evaluated embeddings.
 
