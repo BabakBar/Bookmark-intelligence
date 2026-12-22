@@ -30,4 +30,18 @@ describe('bookmark signals', () => {
     expect(generic.topics).not.toContain('go')
     expect(networking.topics).toContain('networking')
   })
+
+  test('matches provider and content type on whole hosts, not substrings', () => {
+    expect(metadata('Files', 'https://dropbox.com/x').contentType).toBe('reference')
+    expect(metadata('Thread', 'https://x.com/a/1').contentType).toBe('discussion')
+    expect(metadata('Chat', 'https://whatsapp.com/x').contentType).toBe('reference')
+    expect(metadata('AWS docs', 'https://docs.aws.amazon.com/').contentType).toBe('documentation')
+    expect(metadata('Laws of UX', 'https://lawsofux.com/').provider).not.toBe('AWS')
+    expect(metadata('AWS modules', 'https://github.com/a/b').provider).toBe('GitHub')
+  })
+
+  test('recognizes Go without matching the verb', () => {
+    expect(metadata('Learn Go', 'https://example.com/').topics).toContain('go')
+    expect(metadata('Places to go today', 'https://example.com/').topics).not.toContain('go')
+  })
 })

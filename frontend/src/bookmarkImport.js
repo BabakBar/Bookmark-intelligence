@@ -29,6 +29,15 @@ function normalizeDomain(hostname) {
   return lower.startsWith('www.') ? lower.slice(4) : lower
 }
 
+// Some exporters write zero, text, or microseconds. An unusable date must not
+// abort the whole import.
+function parseAddDate(rawDate) {
+  const seconds = Number(rawDate)
+  if (!rawDate || !Number.isFinite(seconds) || seconds <= 0) return null
+  const date = new Date(seconds * 1000)
+  return Number.isNaN(date.getTime()) ? null : date.toISOString()
+}
+
 function bookmarkFromAnchor(anchor, folderPath) {
   const url = anchor.getAttribute('href')?.trim()
   if (!url || !isSupportedBookmarkUrl(url)) return null
@@ -40,8 +49,7 @@ function bookmarkFromAnchor(anchor, folderPath) {
     return null
   }
 
-  const addDate = anchor.getAttribute('add_date')
-  const addedAt = addDate ? new Date(Number(addDate) * 1000).toISOString() : null
+  const addedAt = parseAddDate(anchor.getAttribute('add_date'))
   const normalizedPath = normalizeFolderPath(folderPath)
   const folderLabel = normalizedPath.length ? normalizedPath.join(' > ') : 'Root'
   const title = anchor.textContent?.trim() || parsedUrl.hostname

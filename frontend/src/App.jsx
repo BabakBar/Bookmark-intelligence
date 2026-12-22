@@ -317,7 +317,7 @@ export default function App() {
   )
 
   const filteredBookmarks = useMemo(() => {
-    const normalizedQuery = query.trim().toLowerCase()
+    const queryTerms = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
 
     return rootScopedBookmarks.filter((bookmark) => {
       const matchesDomain = domainFilter === 'All domains' || bookmark.domain === domainFilter
@@ -332,22 +332,21 @@ export default function App() {
         contentTypeFilter === 'All content types' || bookmark.contentType === contentTypeFilter
       const matchesUserTag =
         userTagFilter === 'All user tags' || bookmark.userTags?.includes(userTagFilter)
-      const matchesQuery =
-        !normalizedQuery ||
-        [
-          bookmark.title,
-          bookmark.url,
-          bookmark.domain,
-          bookmark.provider,
-          bookmark.contentType,
-          folderLabel(bookmark),
-          ...(bookmark.topics || []),
-          ...(bookmark.userTags || []),
-          bookmark.userNote,
-        ]
-          .join(' ')
-          .toLowerCase()
-          .includes(normalizedQuery)
+      const searchableText = [
+        bookmark.title,
+        bookmark.url,
+        bookmark.domain,
+        bookmark.provider,
+        bookmark.contentType,
+        ...(bookmark.originalFolders || []),
+        ...(bookmark.topics || []),
+        ...(bookmark.userTags || []),
+        bookmark.keepReason,
+        bookmark.userNote,
+      ]
+        .join(' ')
+        .toLowerCase()
+      const matchesQuery = queryTerms.every((term) => searchableText.includes(term))
 
       return (
         matchesDomain &&
