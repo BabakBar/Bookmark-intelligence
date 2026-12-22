@@ -104,7 +104,9 @@ test('enrichment returns text, falls back to an excerpt, and keeps accepted word
   assert.equal('passages' in kept, false)
 })
 
-test('reports use and missed searches, only while recording is on', () => {
+test('reports use and missed searches, only while recording is on', (t) => {
+  // Everything in one millisecond: only the order of the log tells them apart.
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() })
   recordUsage({ event: 'search', via: 'mcp', query: 'rephrased later', total: 3, coverage: 0.2 })
   recordUsage({ event: 'read', via: 'mcp', id: 'abc' })
   recordUsage({ event: 'search', via: 'cli', query: 'weak match', total: 3, coverage: 0.3 })
