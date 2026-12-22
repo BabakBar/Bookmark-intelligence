@@ -1,9 +1,10 @@
 import { lookup } from 'node:dns/promises'
 import { isPrivateAddress, isPrivateHost, redactUrl } from './privacy.js'
+import { readPassages } from './readable.js'
 import { cleanText, decodeEntities, parseAttributes } from './text.js'
 
 const TIMEOUT_MS = 12_000
-const MAX_BYTES = 512 * 1024
+const MAX_BYTES = 3 * 1024 * 1024
 const MAX_REDIRECTS = 5
 const SIGN_IN_PATH = /(^|[/.-])(log-?in|sign-?in|sso|oauth2?|authorize|auth)([/.?-]|$)/i
 const META_NAMES = ['description', 'og:description', 'twitter:description']
@@ -48,8 +49,16 @@ async function readLimited(response) {
   }
 }
 
+function parsePassages(html) {
+  try {
+    return readPassages(html)
+  } catch {
+    return [] // One malformed page must not stop the rest.
+  }
+}
+
 /**
- * Returns the page's own summary. A block, timeout, or sign-in page is never
+ * Returns the page's own summary and its readable text. A block, timeout, or sign-in page is never
  * reported as a dead link: only 404 and 410 are.
  */
 export async function describePage(rawUrl, { fetchImpl = fetch, checkHost = assertPublic } = {}) {
@@ -79,11 +88,16 @@ export async function describePage(rawUrl, { fetchImpl = fetch, checkHost = asse
         await response.body?.cancel()
         return { checkedAt, linkStatus: response.ok && !(hop > 0 && isHtml) ? 'ok' : 'unknown' }
       }
-      const description = extractDescription(await readLimited(response))
+      const html = await readLimited(response)
+      const passages = parsePassages(html)
+      const description = extractDescription(html)
+      const excerpt = passages[0] ? cleanText(passages[0].text, 200) : ''
       return {
         checkedAt,
         linkStatus: 'ok',
+        passages,
         ...(description && { description, descriptionSource: 'page' }),
+        ...(!description && excerpt && { description: excerpt, descriptionSource: 'excerpt' }),
       }
     }
     return { checkedAt, linkStatus: 'unknown' }
@@ -93,23 +107,38 @@ export async function describePage(rawUrl, { fetchImpl = fetch, checkHost = asse
 }
 
 /** Never fetch hidden or intranet records, or links that carry a secret. */
-export function enrichmentCandidates(bookmarks, library, isHidden, retry = false) {
+export function enrichmentCandidates(bookmarks, library, isHidden, { retry = false, hasPage = () => false } = {}) {
   return bookmarks.filter(
     (bookmark) =>
-      !bookmark.description &&
       bookmark.status === 'active' &&
-      (retry || !library.annotations[bookmark.id]?.checkedAt) &&
+      (retry ? !hasPage(bookmark.id) : !library.annotations[bookmark.id]?.checkedAt) &&
       !isHidden(bookmark) &&
       !redactUrl(bookmark.url).redacted,
   )
 }
 
-export async function enrich(candidates, onResult, { concurrency = 6, describe = describePage } = {}) {
-  const queue = [...candidates]
+/** Keep the person's accepted wording; everything else may be refreshed. */
+export function annotate(previous = {}, { passages, ...result }) {
+  const next = { ...previous, ...result }
+  if (previous.descriptionSource === 'accepted-proposal') {
+    next.description = previous.description
+    next.descriptionSource = previous.descriptionSource
+  }
+  return next
+}
+
+/** One request at a time per site, so a pile of links to one host is not rate-limited. */
+export async function enrich(candidates, onResult, { concurrency = 12, describe = describePage } = {}) {
+  const byHost = new Map()
+  for (const bookmark of candidates) {
+    byHost.set(bookmark.domain, [...(byHost.get(bookmark.domain) ?? []), bookmark])
+  }
+  // Longest first, so one large site does not start last and run alone.
+  const queue = [...byHost.values()].sort((left, right) => right.length - left.length)
   await Promise.all(
     Array.from({ length: Math.min(concurrency, queue.length) }, async () => {
-      for (let bookmark = queue.shift(); bookmark; bookmark = queue.shift()) {
-        onResult(bookmark, await describe(bookmark.url))
+      for (let group = queue.shift(); group; group = queue.shift()) {
+        for (const bookmark of group) onResult(bookmark, await describe(bookmark.url))
       }
     }),
   )

@@ -43,7 +43,7 @@ export function buildIndex(bookmarks) {
   return { bookmarks, postings, lengths, averageLength }
 }
 
-function matchesFilters(bookmark, filters) {
+export function matchesFilters(bookmark, filters) {
   const includes = (values, wanted) =>
     values.some((value) => value.toLowerCase().includes(wanted.toLowerCase()))
   if (!filters.includeArchived && bookmark.status !== 'active') return false

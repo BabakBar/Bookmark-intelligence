@@ -1,0 +1,12 @@
+{
+  "name": "bookmark-intelligence",
+  "owner": { "name": "BabakBar" },
+  "metadata": { "description": "Your bookmarks, where you work" },
+  "plugins": [
+    {
+      "name": "recall",
+      "source": "./recall",
+      "description": "Search and read your own browser bookmarks from Claude Code. Local, no account."
+    }
+  ]
+}

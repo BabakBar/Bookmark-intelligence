@@ -110,4 +110,9 @@ test('enrichment skips hidden, intranet, secret-bearing and already checked link
   const library = { annotations: { [bookmarks[0].id]: { checkedAt: 'x' } } }
   const candidates = enrichmentCandidates(bookmarks, library, (item) => isHidden(item, CONFIG))
   assert.equal(candidates.length, 4)
+  const retried = enrichmentCandidates(bookmarks, library, (item) => isHidden(item, CONFIG), {
+    retry: true, hasPage: (id) => id === bookmarks[1].id,
+  })
+  assert.deepEqual(retried.map((item) => item.id).includes(bookmarks[1].id), false)
+  assert.equal(retried.length, 4)
 })

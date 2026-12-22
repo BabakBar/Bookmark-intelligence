@@ -14,7 +14,7 @@ import { newest, parseSource } from './sources.js'
  * that source said without losing descriptions or another source's records.
  */
 const EMPTY_LIBRARY = { version: 1, sources: {}, annotations: {} }
-const DEFAULT_CONFIG = { hiddenFolders: [], hiddenDomains: [], shareNotes: false }
+const DEFAULT_CONFIG = { hiddenFolders: [], hiddenDomains: [], shareNotes: false, recordUsage: true }
 // Later kinds win for titles; a live browser is the freshest evidence.
 const SOURCE_ORDER = ['inbox', 'backup', 'html', 'chromium']
 
@@ -24,11 +24,11 @@ export function dataDirectory() {
   return path.join(base, 'bookmark-recall')
 }
 
-function filePath(name) {
+export function filePath(name) {
   return path.join(dataDirectory(), name)
 }
 
-function ensureDirectory() {
+export function ensureDirectory() {
   mkdirSync(dataDirectory(), { recursive: true, mode: 0o700 })
 }
 

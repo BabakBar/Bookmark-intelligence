@@ -12,7 +12,10 @@ Read `PROGRESS.md` before acting. It is the canonical current status.
 - it imports canonical URL and signal rules from `frontend/src/`, so changes to
   `bookmarkUrl.js` or `bookmarkSignals.js` need both test suites;
 - agents read a filtered view (`privacy.js`) and may only append proposals;
-- its data directory stays outside the repository.
+- its data directory stays outside the repository;
+- `dist/recall.js` is what the plugin runs: rebuild and commit it with every
+  source change (`bun run build`);
+- change ranking only with a before and after from `recall/bench/`.
 
 The curation surface is the browser-local Memory Desk under `frontend/`:
 
@@ -22,9 +25,8 @@ The curation surface is the browser-local Memory Desk under `frontend/`:
 - Library, bounded bulk review, mind map, duplicate review, and review queue;
 - notes, tags, status, sessions, activity, saved views, and backup/restore.
 
-FastAPI, PostgreSQL, Qdrant, Valkey, paid AI processing, hosted sync, and the
-browser extension are experimental or future work. Do not deploy or run
-cost-bearing jobs without a new reviewed plan.
+There is no backend. Do not add a server, deployment or cost-bearing job without
+a new reviewed plan.
 
 Raw bookmark exports and workspace backups are private local data. Never put
 them in Git, chat, Obsidian, OpenClaw sessions, or coding worktrees. The only
@@ -90,24 +92,10 @@ cd recall && npm test
 
 ## Key Patterns
 
-**Future AI Integration:**
-
-- OpenAI text-embedding-3-small for embeddings
-- Claude Haiku for cost-effective tagging/summarization
-- Use Batch API for 50% cost savings on large operations
-
-**Experimental Backend:**
-
-- SQLAlchemy 2.0+ async patterns
-- Alembic for migrations
-- Qdrant for vector similarity search
-
 **Code Style:**
 
-- Modern Python tooling (uv, pyproject.toml)
-- Type hints on all function signatures
-- FastAPI dependency injection
-- Async/await throughout
+- `recall/` and `frontend/`: modern JavaScript modules, few dependencies
+- Python: uv and pyproject.toml, type hints on all function signatures
 
 ## Important Principles
 
@@ -117,9 +105,7 @@ cd recall && npm test
 
 ## Project Docs
 
-See `docs/` for complete specifications:
-
-- `architecture.md` - System design
-- `features.md` - Feature specifications
-- `roadmap.md` - Development timeline
-- `reference.md` - Costs, metrics, glossary
+- `docs/architecture.md` - how the two surfaces fit together
+- `docs/roadmap.md` - active gate and decisions
+- `docs/run.md` - running and testing
+- `docs/archive/` - earlier plans, not current
