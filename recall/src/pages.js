@@ -41,6 +41,7 @@ export async function openPages({ file = filePath(FILE), create = false } = {}) 
   const database = new DatabaseSync(file)
   if (file !== ':memory:') chmodSync(file, 0o600)
   database.exec('PRAGMA busy_timeout = 5000')
+  database.exec('PRAGMA secure_delete = ON')
   database.exec(SCHEMA)
 
   const remove = (id) => {
@@ -73,7 +74,13 @@ export async function openPages({ file = filePath(FILE), create = false } = {}) 
         })
       })
     },
-    remove: (id) => transaction(() => remove(id)),
+    /** Removed text must also leave the file, not only the index. */
+    prune(ids) {
+      if (ids.length === 0) return
+      transaction(() => ids.forEach(remove))
+      database.exec("INSERT INTO passage_terms (passage_terms) VALUES ('optimize')")
+      database.exec('VACUUM')
+    },
     ids: () => new Set(database.prepare('SELECT id FROM pages').all().map((row) => row.id)),
     read(id) {
       const page = database.prepare('SELECT * FROM pages WHERE id = ?').get(id)
@@ -89,18 +96,20 @@ export async function openPages({ file = filePath(FILE), create = false } = {}) 
       const terms = [...new Set(tokenize(query))]
       if (terms.length === 0) return []
       // Filter before the limit, or hidden pages could crowd out visible ones.
-      const visible = database.prepare('SELECT id FROM pages').all().map((row) => row.id).filter(isVisible)
+      const saved = database.prepare('SELECT id FROM pages').all().map((row) => row.id)
+      const visible = saved.filter(isVisible)
+      const isPartial = visible.length < saved.length
       const rows = database
         .prepare(`
           SELECT passages.page, passages.position, passages.heading, passages.body, hits.score
           FROM (
             SELECT passage_terms.rowid AS rowid, -bm25(passage_terms) AS score
-            FROM passage_terms JOIN passages ON passages.rowid = passage_terms.rowid
-            WHERE passage_terms MATCH ? AND passages.page IN (SELECT value FROM json_each(?))
+            FROM passage_terms ${isPartial ? 'JOIN passages ON passages.rowid = passage_terms.rowid' : ''}
+            WHERE passage_terms MATCH ? ${isPartial ? 'AND passages.page IN (SELECT value FROM json_each(?))' : ''}
             ORDER BY score DESC LIMIT 1000
           ) AS hits JOIN passages ON passages.rowid = hits.rowid
         `)
-        .all(terms.map((term) => `"${term}"`).join(' OR '), JSON.stringify(visible))
+        .all(terms.map((term) => `"${term}"`).join(' OR '), ...(isPartial ? [JSON.stringify(visible)] : []))
       const best = new Map()
       for (const row of rows) {
         const present = new Set(tokenize(`${row.heading} ${row.body}`))

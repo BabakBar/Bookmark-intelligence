@@ -23,13 +23,21 @@ export function fetchPublic(url, { headers, signal, lookup: resolveHost = public
   // Behind a proxy the connection goes to the proxy, which may well be on the private network.
   const connection = process.env.NODE_USE_ENV_PROXY === '1' ? {} : { lookup: resolveHost }
   return new Promise((resolve, reject) => {
-    const outgoing = send(url, { ...connection, signal, headers: { ...headers, 'accept-encoding': 'gzip, br' } }, (incoming) => {
+    const receive = (incoming) => {
       const { statusCode: status, headers: received } = incoming
       const decoder = DECODERS[received['content-encoding']?.toLowerCase()]?.()
       if (decoder) incoming.on('error', (error) => decoder.destroy(error)).pipe(decoder).on('close', () => incoming.destroy())
       const body = [204, 205, 304].includes(status) ? null : Readable.toWeb(decoder ?? incoming)
       const kept = ['content-type', 'location'].filter((name) => received[name])
-      resolve(new Response(body, { status, headers: kept.map((name) => [name, received[name]]) }))
+      return new Response(body, { status, headers: kept.map((name) => [name, received[name]]) })
+    }
+    const outgoing = send(url, { ...connection, signal, headers: { ...headers, 'accept-encoding': 'gzip, br' } }, (incoming) => {
+      // Some sites answer with statuses such as 999, which Response refuses.
+      if (incoming.statusCode < 200 || incoming.statusCode > 599) {
+        outgoing.destroy()
+        return reject(new Error(`HTTP ${incoming.statusCode}`))
+      }
+      resolve(receive(incoming))
     })
     outgoing.on('error', reject)
     outgoing.end()

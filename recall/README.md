@@ -116,10 +116,14 @@ Everything is in `~/.local/share/bookmark-recall`, readable only by you. Set
 remove everything. The browser's own bookmarks are never changed.
 
 `enrich` requests pages from your machine without your browser's sign-ins, so
-pages behind a login are not saved. Hidden and intranet links, and links that
+pages behind a login are not saved. YouTube, X and Reddit pages give no text
+either, so those are found by title only. Hidden and intranet links, and links that
 carry a secret, are skipped, and so are redirects to them. A document shared by link
 needs no sign-in, so its text is saved: hide those domains first if that matters. Only a 404 or 410 counts as a dead link. Behind a
-corporate proxy, set `NODE_USE_ENV_PROXY=1`.
+corporate proxy, set `NODE_USE_ENV_PROXY=1`; this needs Node 22.21 or 24.5 or newer.
+
+When a bookmark is gone from every source, the next `sync` or `enrich` deletes its
+saved text.
 
 ## Develop
 

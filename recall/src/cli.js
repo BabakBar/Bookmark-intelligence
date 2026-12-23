@@ -79,7 +79,26 @@ function printBookmark(bookmark, passage) {
   if (passage) print(`            > ${passage.heading ? `${passage.heading}: ` : ''}${cleanText(passage.text, 220)}`)
 }
 
-function sync([file], options) {
+/** Text of a page whose bookmark is gone from every source should not stay behind. */
+async function forgetDeleted(library) {
+  const pages = await openPages()
+  if (!pages) return
+  try {
+    const kept = new Set(mergedBookmarks(library).map((bookmark) => bookmark.id))
+    // A browser that signed out reports nothing; that is not a decision to delete.
+    const gone = kept.size ? [...pages.ids()].filter((id) => !kept.has(id)) : []
+    if (gone.length === 0) return
+    pages.prune(gone)
+    // Accepted wording stays; a bookmark that comes back is fetched again.
+    for (const id of gone) if (library.annotations[id]) delete library.annotations[id].checkedAt
+    saveLibrary(library)
+    print(`Removed the saved text of ${gone.length} deleted bookmarks.`)
+  } finally {
+    pages.close()
+  }
+}
+
+async function sync([file], options) {
   if (options.profiles) {
     return findBrowserProfiles().forEach((profile) => print(profile.name))
   }
@@ -119,6 +138,7 @@ function sync([file], options) {
     print(`Synced ${source.records.length} entries from ${name}.`)
   }
   saveLibrary(library)
+  await forgetDeleted(library)
   const bookmarks = mergedBookmarks(library)
   const missing = bookmarks.filter((bookmark) => !bookmark.description).length
   print(`${bookmarks.length} unique bookmarks. ${missing} have no description yet; see \`recall enrich\`.`)
@@ -219,6 +239,7 @@ async function stats(_, options) {
 
 async function runEnrich(_, options) {
   const library = refreshLiveSources(loadLibrary())
+  if (options.yes) await forgetDeleted(library)
   const config = loadConfig()
   const saved = (await openPages())?.ids() ?? new Set()
   const candidates = enrichmentCandidates(

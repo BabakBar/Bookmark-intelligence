@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
-import { mkdirSync, statSync, writeFileSync } from 'node:fs'
+import { execFile, spawnSync } from 'node:child_process'
+import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import path from 'node:path'
 import { beforeEach, test } from 'node:test'
-import { gzipSync } from 'node:zlib'
+import { createGzip, gzipSync } from 'node:zlib'
 import { projectTerms, recallForProject } from '../src/context.js'
 import { describePage, enrichmentCandidates, extractDescription } from '../src/enrich.js'
 import { fetchPublic, publicLookup } from '../src/fetch.js'
 import { propose } from '../src/inbox.js'
-import { mergedBookmarks } from '../src/library.js'
+import { bookmarkId, mergedBookmarks } from '../src/library.js'
 import { openPages } from '../src/pages.js'
 import { agentView, isHidden, isPrivateHost, redactUrl } from '../src/privacy.js'
 import { readPassages } from '../src/readable.js'
@@ -161,4 +161,79 @@ test('having GitHub Actions says nothing specific about a project', () => {
     { url: 'https://github.com/example/offline-runner', title: 'Offline runner for GitHub Actions' },
   ))
   assert.deepEqual(recallForProject(index, ['github', 'actions']).map(({ bookmark }) => bookmark.title), ['Offline runner for GitHub Actions'])
+})
+
+test('redacts addresses without a scheme in titles, and leaves prose alone', () => {
+  const title = (text) => agentView(merged({ title: text }), CONFIG)[0].title
+  assert.ok(!title('a.example/login?token=LEAK - Sign in').includes('LEAK'))
+  assert.ok(!title('Key ghp_LEAKLEAKLEAKLEAK').includes('LEAK'))
+  for (const text of ['Node.js: key=value pairs?', 'a.example/docs?page=2', 'CI/CD and token=based auth', 'https://a.example/docs'])
+    assert.equal(title(text), text)
+})
+
+test('deleting a bookmark removes its page text from disk', async () => {
+  const cli = process.env.RECALL_CLI ?? new URL('../src/cli.js', import.meta.url).pathname
+  const file = path.join(home, 'export.html')
+  const save = (...urls) => writeFileSync(file, `<DL><p>${urls.map((url) => `<DT><A HREF="${url}">T</A>`).join('')}</DL>`)
+  const sync = () => spawnSync(process.execPath, [cli, 'sync', file], { encoding: 'utf8' })
+  const [kept, gone] = ['https://kept.example/', 'https://gone.example/']
+  save(kept, gone)
+  assert.equal(sync().status, 0)
+
+  const pages = await openPages({ create: true })
+  for (const url of [kept, gone]) pages.save(bookmarkId(url), url, [{ heading: '', text: `quixotic${new URL(url).hostname.split('.')[0]}` }])
+  pages.close()
+  const onDisk = () => readFileSync(path.join(process.env.BOOKMARK_RECALL_HOME, 'pages.db'), 'latin1')
+  assert.match(onDisk(), /quixoticgone/)
+
+  save(kept)
+  assert.match(sync().stdout, /saved text of 1 deleted/)
+  assert.doesNotMatch(onDisk(), /quixoticgone/)
+  assert.match(onDisk(), /quixotickept/)
+})
+
+test('fetches through a configured proxy', async (t) => {
+  // Older versions of Node have no proxy support for http.request.
+  const [major, minor] = process.versions.node.split('.').map(Number)
+  if (!((major === 22 && minor >= 21) || (major === 24 && minor >= 5) || major > 24)) return t.skip()
+  const seen = []
+  const proxy = createServer((request, response) => {
+    seen.push(request.url)
+    response.writeHead(200, { 'content-type': 'text/html' })
+    response.end('via proxy')
+  })
+  await new Promise((resolve) => proxy.listen(0, '127.0.0.1', resolve))
+  t.after(() => proxy.close())
+  const script = `
+    import { fetchPublic } from ${JSON.stringify(new URL('../src/fetch.js', import.meta.url).href)}
+    console.log(await (await fetchPublic(new URL('http://site.example/page'))).text())`
+  const output = await new Promise((resolve) => execFile(process.execPath, ['--input-type=module', '-e', script], {
+    env: { ...process.env, NODE_USE_ENV_PROXY: '1', HTTP_PROXY: `http://127.0.0.1:${proxy.address().port}`, NO_PROXY: '' },
+  }, (_, stdout) => resolve(stdout)))
+  assert.deepEqual([output.trim(), seen], ['via proxy', ['http://site.example/page']])
+})
+
+test('odd statuses and endless pages end one request, not the run', async (t) => {
+  const server = createServer((request, response) => {
+    if (request.url === '/999') {
+      response.writeHead(999, { 'content-type': 'text/html' })
+      return response.end('blocked')
+    }
+    response.writeHead(200, { 'content-type': 'text/html', 'content-encoding': 'gzip' })
+    const zip = createGzip()
+    zip.pipe(response)
+    const fill = () => { while (!response.destroyed && zip.write('<p>endless text</p>'.repeat(5000))); }
+    zip.on('drain', fill)
+    response.on('close', () => zip.destroy())
+    fill()
+  })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  t.after(() => { server.closeAllConnections(); server.close() })
+  const direct = (_, options, callback) =>
+    options.all ? callback(null, [{ address: '127.0.0.1', family: 4 }]) : callback(null, '127.0.0.1', 4)
+  const describe = (route) => describePage(`http://a.example:${server.address().port}${route}`, {
+    checkHost: async () => {}, fetchImpl: (target, options) => fetchPublic(target, { ...options, lookup: direct }),
+  })
+  assert.equal((await describe('/999')).linkStatus, 'unknown')
+  assert.equal((await describe('/endless')).linkStatus, 'ok')
 })
