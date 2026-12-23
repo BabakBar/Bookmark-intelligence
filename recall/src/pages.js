@@ -1,4 +1,4 @@
-import { chmodSync, existsSync } from 'node:fs'
+import { chmodSync, closeSync, existsSync, openSync } from 'node:fs'
 import { ensureDirectory, filePath } from './library.js'
 import { tokenize } from './text.js'
 
@@ -34,7 +34,10 @@ async function loadSqlite() {
 export async function openPages({ file = filePath(FILE), create = false } = {}) {
   if (!create && file !== ':memory:' && !existsSync(file)) return null
   const { DatabaseSync } = await loadSqlite()
-  if (file !== ':memory:') ensureDirectory()
+  if (file !== ':memory:') {
+    ensureDirectory()
+    closeSync(openSync(file, 'a', 0o600)) // SQLite would create it readable by others.
+  }
   const database = new DatabaseSync(file)
   if (file !== ':memory:') chmodSync(file, 0o600)
   database.exec('PRAGMA busy_timeout = 5000')
@@ -85,18 +88,21 @@ export async function openPages({ file = filePath(FILE), create = false } = {}) 
     search(query, isVisible = () => true, limit = 50) {
       const terms = [...new Set(tokenize(query))]
       if (terms.length === 0) return []
+      // Filter before the limit, or hidden pages could crowd out visible ones.
+      const visible = database.prepare('SELECT id FROM pages').all().map((row) => row.id).filter(isVisible)
       const rows = database
         .prepare(`
           SELECT passages.page, passages.position, passages.heading, passages.body, hits.score
           FROM (
-            SELECT rowid, -bm25(passage_terms) AS score FROM passage_terms
-            WHERE passage_terms MATCH ? ORDER BY score DESC LIMIT 1000
+            SELECT passage_terms.rowid AS rowid, -bm25(passage_terms) AS score
+            FROM passage_terms JOIN passages ON passages.rowid = passage_terms.rowid
+            WHERE passage_terms MATCH ? AND passages.page IN (SELECT value FROM json_each(?))
+            ORDER BY score DESC LIMIT 1000
           ) AS hits JOIN passages ON passages.rowid = hits.rowid
         `)
-        .all(terms.map((term) => `"${term}"`).join(' OR '))
+        .all(terms.map((term) => `"${term}"`).join(' OR '), JSON.stringify(visible))
       const best = new Map()
       for (const row of rows) {
-        if (!isVisible(row.page)) continue
         const present = new Set(tokenize(`${row.heading} ${row.body}`))
         const matched = terms.filter((term) => present.has(term))
         const score = row.score * (0.4 + 0.6 * (matched.length / terms.length))

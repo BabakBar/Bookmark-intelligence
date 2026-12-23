@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { search } from './search.js'
 import { tokenize } from './text.js'
@@ -23,8 +23,10 @@ const COMMON = new Set(
   'types type eslint prettier core cli app server client test testing plugin utils common config dev all standard sdk api js node http web main src package'.split(' '),
 )
 
+// The project may be anyone's checkout: a directory, pipe or huge file is no manifest.
 function read(file) {
-  return existsSync(file) ? readFileSync(file, 'utf8').slice(0, 200_000) : ''
+  const found = statSync(file, { throwIfNoEntry: false })
+  return found?.isFile() && found.size <= 1_000_000 ? readFileSync(file, 'utf8').slice(0, 200_000) : ''
 }
 
 function dependencyNames(directory) {
@@ -36,7 +38,7 @@ function dependencyNames(directory) {
     // An unparsable manifest only means fewer signals.
   }
   const python = read(path.join(directory, 'pyproject.toml'))
-  for (const [, name] of python.matchAll(/^\s*["']([a-z][\w.-]+)(?:\[[^\]]*\])?\s*(?:[<>=~!;].*)?["'],?\s*(?:#.*)?$/gim)) names.push(name)
+  for (const [, name] of python.matchAll(/^[ \t]*["']([a-z][\w.-]+)(?:\[[^\]]*\])?\s*(?:[<>=~!;].*)?["'],?\s*(?:#.*)?$/gim)) names.push(name)
   for (const [, name] of read(path.join(directory, 'requirements.txt')).matchAll(/^([a-z][\w.-]+)/gim)) names.push(name)
   return names
 }
@@ -72,6 +74,9 @@ export function projectTerms(root) {
   return [...terms]
 }
 
+// Nearly every repository has these, so neither is enough alone.
+const WEAK_ALONE = new Set(['github', 'action'])
+
 /** Bookmarks relevant to a project. Two shared terms, or one in the title or tags. */
 export function recallForProject(index, terms, limit = 5) {
   const { results } = search(index, terms.join(' '), { limit: 50, coverage: 0 })
@@ -79,7 +84,7 @@ export function recallForProject(index, terms, limit = 5) {
   return results
     .filter(({ bookmark, matched }) => {
       const label = new Set(tokenize(`${bookmark.title} ${bookmark.tags.join(' ')}`))
-      if (matched.length < 2 && !matched.some((term) => label.has(term))) return false
+      if (matched.length < 2 && !matched.some((term) => label.has(term) && !WEAK_ALONE.has(term))) return false
       const seen = perDomain.get(bookmark.domain) ?? 0
       perDomain.set(bookmark.domain, seen + 1)
       return seen < 2 || bookmark.domain === 'github.com'

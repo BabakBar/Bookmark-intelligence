@@ -67,7 +67,7 @@ export function decodeEntities(value) {
 export function parseAttributes(tag) {
   const attributes = {}
   for (const [, name, double, single, bare] of tag.matchAll(
-    /([a-z_:][\w:.-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi,
+    /(?<![\w:.-])([a-z_:][\w:.-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi,
   )) {
     attributes[name.toLowerCase()] ??= decodeEntities(double ?? single ?? bare ?? '')
   }

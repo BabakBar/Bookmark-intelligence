@@ -82,19 +82,22 @@ What an agent reads goes to its model provider. Check with
 | Data | Shared |
 | --- | --- |
 | Title, URL, description, folder, topics, tags | Yes |
+| Dates added and last used, review state | Yes |
 | Saved page text | Yes, in search results and when a page is read |
-| Notes and keep reasons | Only after `recall notes share` |
+| Notes, keep reasons, and descriptions from an HTML export | Only after `recall notes share` |
 | Folders and domains hidden with `recall hide` | No |
-| `localhost`, private IPs, `.internal`, `.corp` and similar | No |
-| Secret-looking URL parameters | Redacted |
-| Secrets inside a URL path | **Not detected.** Hide the domain or folder |
+| `localhost`, private IPs, `.ts.net`, and names with `corp`, `internal` or `intranet` | No |
+| Secret-looking URL parameters and fragments, and known token formats | Redacted |
+| Other secrets inside a URL path, such as "anyone with the link" documents | **Not detected.** Hide the domain or folder |
+| Private sites on an ordinary public name | **Not detected.** Hide the domain |
 
 - Agents cannot change your library. `propose_bookmark` adds to an inbox that you
   review with `recall inbox`, `accept` and `reject`.
 - These rules are not a sandbox. An agent that may run shell commands can run
   plain `recall search`, which shows everything.
 - Page text is written by third parties and could try to instruct an agent. The
-  server labels it as data, as with any fetched page.
+  server labels it as data, as with any fetched page. That lowers the risk; it does
+  not remove it.
 
 ## MCP tools
 
@@ -114,7 +117,8 @@ remove everything. The browser's own bookmarks are never changed.
 
 `enrich` requests pages from your machine without your browser's sign-ins, so
 pages behind a login are not saved. Hidden and intranet links, and links that
-carry a secret, are skipped. Only a 404 or 410 counts as a dead link. Behind a
+carry a secret, are skipped, and so are redirects to them. A document shared by link
+needs no sign-in, so its text is saved: hide those domains first if that matters. Only a 404 or 410 counts as a dead link. Behind a
 corporate proxy, set `NODE_USE_ENV_PROXY=1`.
 
 ## Develop

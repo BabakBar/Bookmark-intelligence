@@ -6,14 +6,16 @@ import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { projectTerms, recallForProject } from './context.js'
 import { openEngine } from './engine.js'
-import { annotate, enrich, enrichmentCandidates } from './enrich.js'
+import { annotate, describePage, enrich, enrichmentCandidates } from './enrich.js'
 import { applyProposal, pendingProposals, recordDecision } from './inbox.js'
 import {
   dataDirectory, findBookmark, loadConfig, loadLibrary, mergedBookmarks, readSource,
   refreshLiveSources, saveConfig, saveLibrary,
 } from './library.js'
 import { openPages } from './pages.js'
-import { agentView, isHidden } from './privacy.js'
+import {
+  agentView, isHidden, isHiddenHost, matchesDomainRule, matchesFolderRule, normalizeDomainRule,
+} from './privacy.js'
 import { buildIndex, countValues } from './search.js'
 import { findBrowserProfiles } from './sources.js'
 import { cleanText } from './text.js'
@@ -49,6 +51,12 @@ const OPTIONS = {
 }
 
 const print = (text = '') => process.stdout.write(`${text}\n`)
+
+// `recall search x | head` closes the pipe early; that is not an error.
+process.stdout.on('error', (error) => {
+  if (error.code !== 'EPIPE') throw error
+  process.exit()
+})
 
 function positiveInteger(value, fallback, name = '--limit') {
   if (value === undefined) return fallback
@@ -252,7 +260,7 @@ async function runEnrich(_, options) {
         checkpoint()
         print(`${done}/${candidates.length}`)
       }
-    })
+    }, { describe: (url) => describePage(url, { isBlocked: (target) => isHiddenHost(target.hostname, config) }) })
   } finally {
     checkpoint()
     pages.close()
@@ -301,11 +309,19 @@ function setHidden(hidden) {
     const value = words.join(' ').trim()
     if (!key || !value) throw new Error('Use: recall hide folder|domain <name>')
     const config = loadConfig()
-    const rule = kind === 'domain' ? value.toLowerCase().replace(/^www\./, '') : value
+    const rule = kind === 'domain' ? normalizeDomainRule(value) : value
+    if (!rule) throw new Error('That is not a domain.')
     const others = config[key].filter((item) => item.toLowerCase() !== rule.toLowerCase())
     config[key] = hidden ? [...others, rule] : others
     saveConfig(config)
-    const affected = mergedBookmarks(loadLibrary()).filter((bookmark) => isHidden(bookmark, config)).length
+    const bookmarks = mergedBookmarks(loadLibrary())
+    const matching = bookmarks.filter((bookmark) =>
+      kind === 'domain'
+        ? matchesDomainRule(bookmark.domain, rule)
+        : bookmark.folders.some((folder) => matchesFolderRule(folder, rule)),
+    ).length
+    print(matching ? `"${rule}" matches ${matching} bookmarks.` : `Warning: no synced bookmark matches "${rule}" yet. Check the spelling.`)
+    const affected = bookmarks.filter((bookmark) => isHidden(bookmark, config)).length
     print(`${affected} bookmarks are now hidden from agents, intranet hosts included.`)
   }
 }
