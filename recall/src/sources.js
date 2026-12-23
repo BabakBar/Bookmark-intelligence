@@ -79,7 +79,7 @@ export function parseBookmarkHtml(html) {
           cleanText(decodeEntities(linkText.replace(/<[^>]*>/g, ''))) || new URL(url).hostname,
         folder: stack.filter(Boolean),
         addedAt: isoFromSeconds(Number(attributes.add_date)),
-        tags: (attributes.tags ?? '').split(',').map((tag) => tag.trim()).filter(Boolean),
+        tags: (attributes.tags ?? '').split(',').map((tag) => cleanText(tag)).filter(Boolean),
       }
       records.push(lastRecord)
     } else if (description !== undefined) {
@@ -108,10 +108,10 @@ export function parseWorkspaceBackup(json) {
       return paths.map((folder) => ({
         url: record.url,
         title: cleanText(record.title) || new URL(record.url).hostname,
-        folder,
+        folder: folder.map((name) => cleanText(name)),
         addedAt: record.addedAt ?? null,
         lastUsedAt: record.lastOpenedAt ?? null,
-        tags: record.userTags ?? [],
+        tags: (record.userTags ?? []).map((tag) => cleanText(tag)),
         note: record.userNote ?? '',
         keepReason: record.keepReason ?? '',
         status: record.status,

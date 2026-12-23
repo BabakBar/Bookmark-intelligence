@@ -1,4 +1,5 @@
 import { lookup } from 'node:dns/promises'
+import { fetchPublic } from './fetch.js'
 import { isPrivateAddress, isPrivateHost, redactUrl } from './privacy.js'
 import { readPassages } from './readable.js'
 import { cleanText, decodeEntities, parseAttributes } from './text.js'
@@ -11,7 +12,7 @@ const META_NAMES = ['description', 'og:description', 'twitter:description']
 
 export function extractDescription(html) {
   const found = {}
-  for (const [tag] of html.matchAll(/<meta\b(?:"[^"]*"|'[^']*'|[^'">])*>/gi)) {
+  for (const [tag] of html.matchAll(/<meta\b(?:"[^"]*"|'[^']*'|[^'"<>])*>/gi)) {
     const attributes = parseAttributes(tag)
     const name = (attributes.name ?? attributes.property ?? '').toLowerCase()
     if (META_NAMES.includes(name) && attributes.content) {
@@ -61,12 +62,14 @@ function parsePassages(html) {
  * Returns the page's own summary and its readable text. A block, timeout, or sign-in page is never
  * reported as a dead link: only 404 and 410 are.
  */
-export async function describePage(rawUrl, { fetchImpl = fetch, checkHost = assertPublic } = {}) {
+export async function describePage(rawUrl, { fetchImpl = fetchPublic, checkHost = assertPublic, isBlocked = () => false } = {}) {
   const checkedAt = new Date().toISOString()
   const signal = AbortSignal.timeout(TIMEOUT_MS)
   try {
     let url = new URL(rawUrl)
     for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
+      // A redirect must not reach what the person hid.
+      if (isBlocked(url)) return { checkedAt, linkStatus: 'unknown' }
       await checkHost(url)
       const response = await fetchImpl(url, {
         redirect: 'manual',
@@ -113,7 +116,8 @@ export function enrichmentCandidates(bookmarks, library, isHidden, { retry = fal
       bookmark.status === 'active' &&
       (retry ? !hasPage(bookmark.id) : !library.annotations[bookmark.id]?.checkedAt) &&
       !isHidden(bookmark) &&
-      !redactUrl(bookmark.url).redacted,
+      // The fragment is never sent to the site.
+      !redactUrl(bookmark.url.split('#')[0]).redacted,
   )
 }
 

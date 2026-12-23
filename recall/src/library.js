@@ -110,12 +110,12 @@ export function refreshLiveSources(library) {
   return library
 }
 
-function emptyBookmark(canonicalUrl, record) {
+function emptyBookmark(canonicalUrl) {
   return {
     id: bookmarkId(canonicalUrl),
     canonicalUrl,
-    url: record.url,
-    title: record.title,
+    url: '',
+    title: '',
     domain: new URL(canonicalUrl).hostname,
     folders: [],
     tags: [],
@@ -146,10 +146,11 @@ export function mergedBookmarks(library) {
     for (const record of source.records) {
       const canonicalUrl = canonicalizeUrl(record.url)
       if (!canonicalUrl) continue
-      if (!merged.has(canonicalUrl)) merged.set(canonicalUrl, emptyBookmark(canonicalUrl, record))
+      if (!merged.has(canonicalUrl)) merged.set(canonicalUrl, emptyBookmark(canonicalUrl))
       const bookmark = merged.get(canonicalUrl)
 
-      bookmark.url = record.url
+      // The parsed form has no raw line breaks or terminal codes to print.
+      bookmark.url = new URL(record.url).href
       bookmark.title = record.title
       addUnique(bookmark.sources, name)
       addUnique(bookmark.folders, record.folder?.join(' > '))

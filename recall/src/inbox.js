@@ -28,7 +28,7 @@ export function propose({ url, title, description, tags, reason }) {
     type: 'proposal',
     id: randomUUID().slice(0, 8),
     proposedAt: new Date().toISOString(),
-    url,
+    url: new URL(url).href,
     title: cleanText(title, 200),
     description: cleanText(description, 300),
     tags: [...new Set((tags ?? []).map((tag) => cleanText(tag, 40).toLowerCase()).filter(Boolean))].slice(0, 10),
