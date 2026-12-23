@@ -1,6 +1,6 @@
 # Bookmark Intelligence Status
 
-**Updated:** 2026-12-22
+**Updated:** 2026-12-23
 
 **Phase:** Phase 1 - Recall Where Work Happens
 
@@ -21,8 +21,11 @@ concludes that bookmarks must answer where work happens. `recall/` is a local
 CLI and MCP server that does this. The Memory Desk remains the curation surface.
 
 Next evidence, over two weeks of normal work: did `recall` bring back something
-saved and then used, and which searches missed? `recall report` records this. It
-has not yet run against the real collection.
+saved and then used, and which searches missed? `recall report` records this.
+
+On a copy of the real collection, syncing and title search work. A 20-page trial
+saved text for 7 pages; YouTube, X and Reddit gave none. The full collection has
+not been enriched, and the plugin is not installed yet. Choose what to hide first.
 
 `recall` 0.2 searches the saved text of bookmarked pages. On 51 questions over 394
 public pages, the right page is in the top five 92% of the time, against 37% for

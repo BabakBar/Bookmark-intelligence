@@ -104,7 +104,15 @@ export function redactUrl(rawUrl) {
 
 /** Browsers use the address as the title when a page has none. */
 function redactText(text) {
-  return text.replace(/https?:\/\/[^\s<>"]+/gi, (match) => (URL.canParse(match) ? redactUrl(match).url : match))
+  return text.replace(/[^\s<>"]+/g, (word) => {
+    if (SECRET_VALUE.test(word)) return 'REDACTED'
+    const hasScheme = /^https?:\/\//i.test(word)
+    // Browsers often drop the scheme when they show an address.
+    const address = hasScheme ? word : `https://${word}`
+    if (!hasScheme && !/^[\w-]+(\.[\w-]+)+(:\d+)?[/?#;]/.test(word)) return word
+    if (!URL.canParse(address) || !redactUrl(address).redacted) return word
+    return redactUrl(address).url.slice(hasScheme ? 0 : 'https://'.length)
+  })
 }
 
 const normalizeFolder = (value) => value.normalize('NFC').trim().toLowerCase()
