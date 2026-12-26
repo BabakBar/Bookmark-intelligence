@@ -44,23 +44,12 @@ For each phase:
    - Check off completed items in the plan file using Edit
    - Mark automated criteria as done
 
-**e) Pause for manual verification**
-   ```
-   Phase [N] Complete - Ready for Manual Verification
+**e) Record manual verification**
+   - When interaction quality needs a human check, list the items in the plan file
 
-   Automated verification passed:
-   ✓ Tests passed
-   ✓ Types checked
-   ✓ Linting passed
-
-   Please verify manually:
-   - [Manual verification item from plan]
-   - [Another manual item]
-
-   Let me know when ready for Phase [N+1].
-   ```
-
-**f) Wait for user confirmation before next phase**
+**f) Continue to the next phase**
+   - Continue safe local phases without an approval pause
+   - Stop for destructive, external, paid, privacy-expanding, or deployment decisions
 
 ### 3. Handle Mismatches
 
@@ -95,7 +84,7 @@ If plan has checkmarks:
 - **One phase at a time** - complete before moving on
 - **Verify thoroughly** - run all checks
 - **Update progress** - check off items as you go
-- **Pause for human** - wait for manual verification
+- **Stop only for risky decisions** - destructive, external, paid, privacy-expanding, or deployment
 - **Adapt intelligently** - reality might differ from plan
 
 ## User Input
